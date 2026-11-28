@@ -1,5 +1,32 @@
 import { getModel } from "../config/llmModels.js"
 
+export const generateProjectFiles = async (model, prompt) => {
+    const retryPrompt = `${prompt}
+
+Keep the project as small as possible while preserving the requested stack and essential features.
+Use minimal markup, shared CSS rules, and no optional JavaScript. Return one complete JSON object.`
+
+    for (const request of [prompt, retryPrompt]) {
+        const response = await model.invoke(request)
+        if (response.response_metadata?.finish_reason === "length" || typeof response.content !== "string") continue
+
+        let project
+        try {
+            project = JSON.parse(response.content)
+        } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error
+            continue
+        }
+
+        if (Array.isArray(project?.files) && project.files.length > 0 &&
+            project.files.every(file => typeof file?.name === "string" && file.name.trim() && typeof file.content === "string")) {
+            return project.files
+        }
+    }
+
+    return null
+}
+
 export const codingAgent = async (state) => {
     const intentLlm = await getModel("intent")
     const llm = await getModel("coding")
@@ -19,7 +46,7 @@ export const codingAgent = async (state) => {
         User Request:
         ${state.prompt}
     `)
-    const intent = intentRes.content
+    const intent = typeof intentRes.content === "string" ? intentRes.content.trim() : ""
     if (intent === "CODE_GENERATION") {
         const prompt = `
     You are MultimindAI Coding Agent.
@@ -43,6 +70,8 @@ Rules:
 - Hover Effects
 - Beautiful spacing
 - Single page unless user asks otherwise.
+- Keep the implementation compact. For simple websites, use at most three sections, concise CSS, and only essential JavaScript.
+- Prioritize returning complete, valid JSON over adding features.
 
 IMAGES
 ====================
@@ -83,9 +112,14 @@ Schema:
 User Request:
 ${state.prompt}
     `
-        const res = await llm.invoke(prompt)
-        console.log(res)
-        const data = JSON.parse(res.content)
+        const files = await generateProjectFiles(llm, prompt)
+        if (!files) {
+            return {
+                aiResponse: "I couldn't finish generating the website within the response limit. Try asking for a smaller page with fewer sections.",
+                artifacts: []
+            }
+        }
+
         return {
             ...state,
             aiResponse: "Code Generated Successfully.",
@@ -93,7 +127,7 @@ ${state.prompt}
                 {
                     id: Date.now(),
                     type: "Project",
-                    files: data.files || [],
+                    files,
                     title:state.prompt
                 }
             ]
