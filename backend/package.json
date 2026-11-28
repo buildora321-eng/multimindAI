@@ -8,7 +8,7 @@
   "main": "index.js",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/auth-rate-limit.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

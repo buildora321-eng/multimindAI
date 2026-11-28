@@ -2,7 +2,7 @@ import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../../utils/firebase'
 import api from '../../utils/axios'
 import { FcGoogle } from "react-icons/fc";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import SideBar from '../components/SideBar';
 import ChatArea from '../components/ChatArea';
@@ -37,6 +37,7 @@ function Home() {
     const [authMode, setAuthMode] = useState("login")
     const [authForm, setAuthForm] = useState({ name: "", email: "", password: "", confirmPassword: "" })
     const [showPassword, setShowPassword] = useState(false)
+    const authInFlight = useRef(false)
     const [authLoading, setAuthLoading] = useState(false)
     const [authError, setAuthError] = useState("")
     const [authSuccess, setAuthSuccess] = useState("")
@@ -51,6 +52,8 @@ function Home() {
     }
 
     const googleLogin = async () => {
+        if (authInFlight.current) return
+        authInFlight.current = true
         setAuthLoading(true)
         setAuthError("")
         try {
@@ -60,12 +63,15 @@ function Home() {
         } catch (error) {
             setAuthError(error.response?.data?.message || error.message || "Google sign-in failed. Please try again.")
         } finally {
+            authInFlight.current = false
             setAuthLoading(false)
         }
     }
 
     const handleManualAuth = async (event) => {
         event.preventDefault()
+        if (authInFlight.current) return
+        authInFlight.current = true
         setAuthError("")
         setAuthSuccess("")
         setAuthLoading(true)
@@ -83,10 +89,19 @@ function Home() {
                 dispatch(setUserdata(data))
             }
         } catch (error) {
+            if (error.response?.status === 429) {
+                const seconds = Number(error.response.data?.retryAfter ?? error.response.headers?.["retry-after"])
+                const wait = seconds > 60 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`
+                setAuthError(Number.isFinite(seconds) && seconds > 0
+                    ? `Too many ${authMode === "register" ? "registration" : "sign-in"} attempts. Try again in ${wait}.`
+                    : "Too many attempts. Wait a moment before trying again.")
+                return
+            }
             const validationErrors = error.response?.data?.errors
             const firstValidationError = validationErrors && Object.values(validationErrors)[0]
             setAuthError(firstValidationError || error.response?.data?.message || "Unable to authenticate. Please try again.")
         } finally {
+            authInFlight.current = false
             setAuthLoading(false)
         }
     }

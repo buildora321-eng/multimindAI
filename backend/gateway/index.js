@@ -9,13 +9,21 @@ import morgan from "morgan";
 import { getCurrentUser } from "./controllers/user.controller.js";
 import protect from "./middleware/auth.middleware.js";
 import { proxyWithHeader } from "./utils/proxyWithHeader.js";
+import { gatewaySecretHeader, normalizeClientIp, readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
 
 const port = process.env.PORT;
 const app = express();
-app.set("trust proxy", 1);
+const authGatewaySecret = readGatewaySecret();
+const trustProxyHops = process.env.TRUST_PROXY_HOPS ?? (process.env.RENDER === "true" ? "1" : "0");
+if (trustProxyHops !== "0" && trustProxyHops !== "1") {
+    throw new Error("TRUST_PROXY_HOPS must be 0 for direct connections or 1 for Render ingress.");
+}
+app.set("trust proxy", Number(trustProxyHops));
+
 app.use(cors({
     origin: process.env.FRONTEND_URL,
-    credentials: true
+    credentials: true,
+    exposedHeaders: ["Retry-After"]
 }));
 // app.use(cors({
 //     origin: "http://localhost:5173",
@@ -26,10 +34,17 @@ app.use(morgan("dev"));
 app.use(cookieParser());
 
 // Existing authentication routes
-app.use("/api/auth", Proxy(process.env.AUTH_SERVICE, {
+app.use("/api/auth", (req, res, next) => {
+    const clientIp = normalizeClientIp(req.ip);
+    if (!clientIp || (trustProxyHops === "1" && !req.ips.length)) {
+        return res.status(503).json({ message: "Authentication is temporarily unavailable." });
+    }
+    req.authClientIp = clientIp;
+    next();
+}, Proxy(process.env.AUTH_SERVICE, {
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
-        // The auth service uses the gateway-observed address for rate limiting.
-        proxyReqOpts.headers["x-client-ip"] = srcReq.ip;
+        proxyReqOpts.headers["x-client-ip"] = srcReq.authClientIp;
+        proxyReqOpts.headers[gatewaySecretHeader] = authGatewaySecret;
         return proxyReqOpts;
     }
 }));
