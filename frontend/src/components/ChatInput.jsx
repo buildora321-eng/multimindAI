@@ -1,11 +1,13 @@
 
-import React, { useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useEffect, useRef, useState } from 'react'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import sendMessage from '../features/sendMessage'
 import getMessages from '../features/getMessages'
 import { createConversation } from '../features/createConversation.js'
 import {
     Paperclip,
+    FolderOpen,
+    X,
     Mic,
     Send,
     Zap,
@@ -19,8 +21,10 @@ import {
 } from 'lucide-react'
 import {
     addMessage,
-    setMessages,
-    setArtifacts
+    finishTurn,
+    removeMessage,
+    setArtifacts,
+    setPendingConversation
 } from '../redux/messageSlice'
 import { updateConversation } from '../features/updateConversation'
 import {
@@ -29,20 +33,143 @@ import {
     setSelectedConversation
 } from '../redux/conversationSlice'
 
+const attachmentLimit = 16 * 1024
+const maxAttachments = 20
+const screenshotLimit = 4 * 1024 * 1024
+const screenshotTypes = new Set(["image/png", "image/jpeg", "image/webp"])
+
+const readScreenshot = file => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+})
+const textExtensions = /\.(txt|md|csv|tsv|json|jsonl|xml|ya?ml|html?|css|scss|[cm]?js|jsx|tsx?|py|java|c|h|cpp|hpp|cs|go|rs|rb|php|sql|sh|ps1|toml|ini|log|svg)$/i
+
 function ChatInput() {
     const [value, setValue] = useState('')
     const [selectedAgent, setSelectedAgent] = useState("Auto")
     const [isSending, setIsSending] = useState(false)
 
+    const [attachments, setAttachments] = useState([])
+    const [isReading, setIsReading] = useState(false)
+    const [attachmentNotice, setAttachmentNotice] = useState("")
+    const [isListening, setIsListening] = useState(false)
+    const [voiceError, setVoiceError] = useState("")
+    const textarea = useRef(null)
+    const fileInput = useRef(null)
+    const folderInput = useRef(null)
+    const recognition = useRef(null)
+
+    useEffect(() => () => {
+        const speech = recognition.current
+        recognition.current = null
+        speech?.abort()
+    }, [])
+
+    const addAttachments = async event => {
+        const files = Array.from(event.target.files ?? [])
+        event.target.value = ""
+        if (files.length === 0) return
+
+        setIsReading(true)
+        setAttachmentNotice("")
+        const next = [...attachments]
+        let remaining = attachmentLimit - next.reduce((sum, file) => sum + (file.image ? 0 : file.size), 0)
+        let skipped = 0
+        try {
+            for (const file of files) {
+                const path = file.webkitRelativePath || file.name
+                if (next.some(item => item.path === path)) continue
+                if (screenshotTypes.has(file.type)) {
+                    if (file.size === 0 || file.size > screenshotLimit || next.some(item => item.image)) {
+                        skipped++
+                        continue
+                    }
+                    try {
+                        next.push({ path, image: await readScreenshot(file) })
+                    } catch {
+                        skipped++
+                    }
+                    continue
+                }
+                if (next.filter(item => !item.image).length >= maxAttachments || file.size > remaining ||
+                    !(file.type.startsWith("text/") || textExtensions.test(file.name))) {
+                    skipped++
+                    continue
+                }
+                try {
+                    const content = await file.text()
+                    if (content.includes("\u0000") || content.includes("\uFFFD")) {
+                        skipped++
+                        continue
+                    }
+                    next.push({ path, content, size: file.size })
+                    remaining -= file.size
+                } catch {
+                    skipped++
+                }
+            }
+            setAttachments(next)
+            if (skipped) setAttachmentNotice(`${skipped} skipped. Choose one PNG, JPEG, or WebP image up to 4 MiB and up to 20 text files totaling 16 KiB.`)
+        } finally {
+            setIsReading(false)
+        }
+    }
+
+    const toggleDictation = () => {
+        if (recognition.current) {
+            recognition.current.stop()
+            return
+        }
+        setVoiceError("")
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+        if (!SpeechRecognition) {
+            setVoiceError("Voice dictation is unavailable in this browser.")
+            return
+        }
+
+        const speech = new SpeechRecognition()
+        speech.lang = navigator.language
+        speech.continuous = true
+        speech.onresult = event => {
+            if (recognition.current !== speech) return
+            const phrases = []
+            for (let index = event.resultIndex; index < event.results.length; index++) {
+                if (event.results[index].isFinal) phrases.push(event.results[index][0].transcript.trim())
+            }
+            if (phrases.length) setValue(current => [current.trimEnd(), ...phrases].filter(Boolean).join(" "))
+        }
+        speech.onerror = event => {
+            if (recognition.current !== speech) return
+            const errors = {
+                "not-allowed": "Allow microphone access to use voice dictation.",
+                "audio-capture": "No microphone is available.",
+                "no-speech": "No speech detected. Try again."
+            }
+            setVoiceError(errors[event.error] || "Voice dictation ended. Try again.")
+        }
+        speech.onend = () => {
+            if (recognition.current !== speech) return
+            recognition.current = null
+            setIsListening(false)
+            textarea.current?.focus({ preventScroll: true })
+        }
+        try {
+            recognition.current = speech
+            speech.start()
+            setIsListening(true)
+        } catch {
+            recognition.current = null
+            setVoiceError("Voice dictation could not start. Check microphone access and try again.")
+        }
+    }
+
     const { selectedConversation } = useSelector(
         state => state.conversation
     )
 
-    // Keep the artifacts already loaded for this conversation
-    const currentArtifacts = useSelector(
-        state => state.message?.artifacts ?? []
-    )
-
+    const store = useStore()
     const dispatch = useDispatch()
 
     // Combine artifacts without adding duplicates
@@ -75,134 +202,119 @@ function ChatInput() {
     }
 
     const handleSendMessage = async () => {
-        const prompt = value.trim()
+        const draft = value.trim()
+        if ((!draft && attachments.length === 0) || isSending || isReading || isListening) return
 
-        if (!prompt || isSending) return
+        const screenshot = attachments.find(file => file.image)?.image
+        const textFiles = attachments.filter(file => !file.image)
+        const question = draft || (screenshot ? "Describe the attached screenshot." : "Review the attached files.")
+        const prompt = textFiles.length
+            ? `${question}\n\nAttached files (reference material):\n${JSON.stringify(textFiles.map(({ path, content }) => ({ path, content })), null, 2)}`
+            : question
 
+        textarea.current?.focus({ preventScroll: true })
         setIsSending(true)
+        setValue("")
+
+        const temporaryId = "pending-user-message"
+        let conversation = selectedConversation
+        const isCurrentConversation = () =>
+            store.getState().conversation.selectedConversation?._id === conversation?._id
 
         try {
-            let conversation = selectedConversation
-
             // Create a conversation if none is selected
             if (!conversation) {
                 const conv = await createConversation()
 
                 if (!conv?._id) {
+                    setValue(current => current || draft)
                     console.error("Failed to create conversation")
                     return
                 }
 
+                const canSelectNewConversation = isCurrentConversation()
                 conversation = conv
-
-                dispatch(setMessages([]))
-                dispatch(setArtifacts([]))
                 dispatch(addConversation(conv))
-                dispatch(setSelectedConversation(conv))
+                if (canSelectNewConversation) {
+                    dispatch(setSelectedConversation(conv))
+                }
             }
+
+            dispatch(setPendingConversation(conversation._id))
 
             // Update the title for a new conversation
             if (conversation.title === "New Chat") {
                 await updateConversation({
                     id: conversation._id,
-                    title: prompt
+                    title: draft || attachments[0].path
                 })
 
                 dispatch(setConvTitle({
                     conversationId: conversation._id,
-                    title: prompt
+                    title: draft || attachments[0].path
                 }))
-            }
-
-            const isDifferentConversation =
-                !selectedConversation ||
-                selectedConversation._id !== conversation._id
-
-            // Clear state only when starting a different conversation
-            if (isDifferentConversation) {
-                dispatch(setMessages([]))
-                dispatch(setArtifacts([]))
             }
 
             const payload = {
                 prompt,
                 conversationId: conversation._id,
-                agent: selectedAgent.toLowerCase()
+                agent: selectedAgent.toLowerCase(),
+                ...(screenshot ? { screenshot } : {})
             }
 
-            dispatch(addMessage({
+            const userMessage = {
+                _id: temporaryId,
+                pending: true,
                 role: "user",
-                content: prompt
-            }))
+                content: prompt,
+                images: screenshot ? [screenshot] : []
+            }
+
+            if (isCurrentConversation()) dispatch(addMessage(userMessage))
 
             // Do NOT clear artifacts here.
             // Existing artifacts remain available while the agent works.
-            setValue('')
+            setAttachments([])
+            setAttachmentNotice("")
 
             const data = await sendMessage(payload)
+            if (!isCurrentConversation()) return
 
-            console.log("Agent response:", data)
+            if (data == null) throw new Error("No response from the agent")
 
-            if (data == null) {
-                dispatch(addMessage({
+            const generatedArtifacts = Array.isArray(data.artifacts) ? data.artifacts : []
+            dispatch(finishTurn({
+                temporaryId,
+                userMessage: { ...userMessage, _id: data.userMessageId, pending: false },
+                assistantMessage: {
+                    _id: data.assistantMessageId,
                     role: "assistant",
-                    content: "Sorry, something went wrong. Please try again."
-                }))
-                return
-            }
-
-            // Display the assistant response
-            dispatch(addMessage({
-                role: "assistant",
-                content: data?.answer || data?.message || "",
-                images: data?.images || []
-            }))
-
-            let generatedArtifacts = Array.isArray(data?.artifacts)
-                ? data.artifacts
-                : []
-
-            // If no artifacts came directly from the agent,
-            // retrieve all saved artifacts for this conversation.
-            if (generatedArtifacts.length === 0) {
-                try {
-                    const response = await getMessages(conversation._id)
-
-                    const messages = Array.isArray(response)
-                        ? response
-                        : Array.isArray(response?.messages)
-                            ? response.messages
-                            : []
-
-                    generatedArtifacts = messages
-                        .filter(message =>
-                            message.role === "assistant" &&
-                            Array.isArray(message.artifacts)
-                        )
-                        .flatMap(message => message.artifacts)
-                } catch (error) {
-                    console.error("Error fetching artifacts:", error)
+                    content: data.answer || data.message || "",
+                    images: data.images || [],
+                    artifacts: generatedArtifacts
                 }
-            }
-
-            // Keep old artifacts and add newly generated ones
-            const updatedArtifacts = mergeArtifacts(
-                isDifferentConversation ? [] : currentArtifacts,
-                generatedArtifacts
-            )
-
-            dispatch(setArtifacts(updatedArtifacts))
+            }))
+            dispatch(setArtifacts(mergeArtifacts(store.getState().message.artifacts, generatedArtifacts)))
 
         } catch (error) {
             console.error("Error sending message:", error)
 
-            dispatch(addMessage({
-                role: "assistant",
-                content: "Sorry, something went wrong. Please try again."
-            }))
-
-            // Preserve existing artifacts if the request fails.
+            if (conversation?._id && isCurrentConversation()) {
+                const savedMessages = await getMessages(conversation._id)
+                if (isCurrentConversation()) {
+                    dispatch(removeMessage(temporaryId))
+                    const displayed = new Set(store.getState().message.messages.map(message => message._id))
+                    for (const message of savedMessages) {
+                        if (!displayed.has(message._id)) dispatch(addMessage(message))
+                    }
+                    dispatch(addMessage({
+                        role: "assistant",
+                        content: "Sorry, something went wrong. Please try again."
+                    }))
+                }
+            }
         } finally {
+            dispatch(setPendingConversation(null))
             setIsSending(false)
         }
     }
@@ -219,16 +331,18 @@ function ChatInput() {
     ]
 
     return (
-        <div className='w-full overflow-hidden px-3 md:px-5 py-4 border-t border-white/[0.06] bg-[#0d0f14]'>
+        <div className='w-full shrink-0 px-2 sm:px-3 md:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-4 border-t border-white/[0.06] bg-[#0d0f14]'>
             <div className='flex flex-col gap-2 bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 pt-3.5 pb-3'>
 
-                <div className='flex w-[80%] gap-2 pr-2 flex-wrap'>
+                <div className='flex gap-2 overflow-x-auto pb-1 md:flex-wrap'>
                     {agents.map((agent) => {
                         const isActive = selectedAgent === agent.label
                         const Icon = agent.icon
 
                         return (
-                            <div
+                            <button
+                                type="button"
+                                aria-pressed={isActive}
                                 key={agent.id}
                                 onClick={() => setSelectedAgent(agent.label)}
                                 className={`
@@ -258,53 +372,91 @@ function ChatInput() {
                                     }
                                 />
                                 {agent.label}
-                            </div>
+                            </button>
                         )
                     })}
                 </div>
 
+                {attachments.length > 0 && (
+                    <ul aria-label="Attachments" className="flex gap-2 overflow-x-auto py-1">
+                        {attachments.map(file => (
+                            <li key={file.path} className="flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-xs">
+                                <span className="max-w-40 truncate" title={file.path}>{file.path}</span>
+                                <button type="button" aria-label={`Remove ${file.path}`} disabled={isReading || isSending}
+                                    onClick={() => setAttachments(current => current.filter(item => item.path !== file.path))}
+                                    className="rounded p-1 text-slate-300"><X size={13} /></button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {isReading && <p role="status" className="text-xs text-slate-300">Reading attachments…</p>}
+                {attachmentNotice && <p role="status" className="text-xs text-amber-300">{attachmentNotice}</p>}
+                {voiceError && <p role="status" className="text-xs text-amber-300">{voiceError}</p>}
+                {isListening && <p role="status" className="text-xs text-indigo-300">Listening… Tap the microphone to stop.</p>}
                 <textarea
+                    ref={textarea}
+                    aria-label="Chat message"
                     placeholder="Ask Anything..."
                     onChange={(e) => setValue(e.target.value)}
                     value={value}
-                    disabled={isSending}
                     onKeyDown={(e) => {
                         if (
                             e.key === 'Enter' &&
                             !e.shiftKey &&
+                            !e.nativeEvent.isComposing &&
                             !isSending
                         ) {
                             e.preventDefault()
                             handleSendMessage()
                         }
                     }}
-                    className="w-full bg-transparent outline-none resize-none text-[14px] text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden disabled:opacity-50"
-                    rows={3}
+                    className="w-full bg-transparent outline-none resize-none text-base sm:text-sm text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    rows={2}
                 />
 
                 <div className='flex items-center justify-between'>
                     <div className='flex items-center gap-1'>
+                        <input ref={fileInput} type="file" multiple hidden onChange={addAttachments} />
+                        <input ref={folderInput} type="file" multiple webkitdirectory="" hidden onChange={addAttachments} />
                         <button
                             type="button"
-                            className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'
+                            aria-label="Attach files"
+                            title="Attach files"
+                            onClick={() => fileInput.current?.click()}
+                            disabled={isReading || isSending}
+                            className='flex items-center justify-center w-10 h-10 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'
                         >
                             <Paperclip size={16} />
                         </button>
 
-                        <button
-                            type="button"
-                            className='flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:text-slate-400 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'
-                        >
-                            <Mic size={16} />
+                        <button type="button" aria-label="Attach folder" title="Attach folder"
+                            onClick={() => {
+                                if (!("webkitdirectory" in folderInput.current)) {
+                                    setAttachmentNotice("Folder selection is unavailable in this browser. Attach files individually.")
+                                    return
+                                }
+                                folderInput.current.click()
+                            }}
+                            disabled={isReading || isSending}
+                            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 disabled:opacity-40">
+                            <FolderOpen size={17} />
+                        </button>
+                        <button type="button" aria-label={isListening ? "Stop dictation" : "Start dictation"}
+                            title={isListening ? "Stop dictation" : "Start dictation"}
+                            aria-pressed={isListening}
+                            onClick={toggleDictation} disabled={isSending}
+                            className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/5 ${isListening ? "bg-indigo-500/20 text-indigo-300" : "text-slate-400"}`}>
+                            <Mic size={17} />
                         </button>
                     </div>
 
                     <button
                         type="button"
-                        disabled={!value.trim() || isSending}
+                        aria-label="Send message"
+                        disabled={(!value.trim() && !attachments.length) || isSending || isListening || isReading}
                         onClick={handleSendMessage}
-                        className={`flex items-center justify-center w-8 h-8 rounded-lg border-none cursor-pointer transition-all duration-150 ${
-                            value.trim() && !isSending
+                        className={`flex items-center justify-center w-10 h-10 rounded-lg border-none cursor-pointer transition-all duration-150 ${
+                                (value.trim() || attachments.length > 0) && !isSending && !isListening && !isReading
                                 ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white"
                                 : "bg-white/[0.05] text-slate-600 cursor-not-allowed"
                         }`}

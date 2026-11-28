@@ -2,7 +2,7 @@ import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../../utils/firebase'
 import api from '../../utils/axios'
 import { FcGoogle } from "react-icons/fc";
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import SideBar from '../components/SideBar';
 import ChatArea from '../components/ChatArea';
@@ -13,6 +13,27 @@ import { setUserdata } from "../redux/userSlice";
 function Home() {
     const {userData}=useSelector(state=>state.user)
    const dispatch = useDispatch()
+    const [mobilePanel, setMobilePanel] = useState(null)
+    const artifacts = useSelector(state => state.message.artifacts)
+    const visiblePanel = mobilePanel === "artifacts" && artifacts.length === 0 ? null : mobilePanel
+
+    useEffect(() => {
+        if (!mobilePanel) return
+        const closeOnEscape = event => {
+            if (event.key === "Escape") setMobilePanel(null)
+        }
+        const desktop = window.matchMedia("(min-width: 64rem)")
+        const closeOnDesktop = event => {
+            if (event.matches) setMobilePanel(null)
+        }
+        window.addEventListener("keydown", closeOnEscape)
+        desktop.addEventListener("change", closeOnDesktop)
+        return () => {
+            window.removeEventListener("keydown", closeOnEscape)
+            desktop.removeEventListener("change", closeOnDesktop)
+        }
+    }, [mobilePanel])
+
     const [authMode, setAuthMode] = useState("login")
     const [authForm, setAuthForm] = useState({ name: "", email: "", password: "", confirmPassword: "" })
     const [showPassword, setShowPassword] = useState(false)
@@ -131,11 +152,24 @@ function Home() {
     }
 
     return (
-        <div className='h-screen min-w-0 flex bg-[#0d0f14] text-white overflow-hidden'>
-
-<SideBar/>
-<ChatArea/>
-<Artifact/>
+        <div className='h-dvh min-w-0 flex bg-[#0d0f14] text-white overflow-hidden'>
+            {visiblePanel && (
+                <button type="button" aria-label="Close panel"
+                    className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+                    onClick={() => setMobilePanel(null)} />
+            )}
+            <aside aria-label="Conversations" className={visiblePanel === "history"
+                ? "fixed inset-y-0 left-0 z-40 w-[min(85vw,270px)] lg:static lg:z-auto lg:w-auto"
+                : "hidden lg:block"}>
+                <SideBar mobileOpen={visiblePanel === "history"} onClose={() => setMobilePanel(null)} />
+            </aside>
+            <ChatArea onOpenHistory={() => setMobilePanel("history")}
+                onOpenArtifacts={artifacts.length ? () => setMobilePanel("artifacts") : undefined} />
+            <aside aria-label="Artifacts" className={visiblePanel === "artifacts"
+                ? "fixed inset-0 z-40 lg:static lg:z-auto"
+                : "hidden lg:block"}>
+                <Artifact mobileOpen={visiblePanel === "artifacts"} onClose={() => setMobilePanel(null)} />
+            </aside>
 
 
         </div>

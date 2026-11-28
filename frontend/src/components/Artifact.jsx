@@ -8,7 +8,8 @@ import {
     Presentation,
     FileText,
     PanelRightClose,
-    PanelRightOpen
+    PanelRightOpen,
+    X
 } from 'lucide-react'
 
 import React, { useState, useEffect } from 'react'
@@ -16,8 +17,9 @@ import { useSelector } from 'react-redux'
 import { easeInOut, motion } from "motion/react"
 import Editor from '@monaco-editor/react'
 
-function Artifact() {
-    const [collapsed, setCollapsed] = useState(false)
+function Artifact({ mobileOpen, onClose }) {
+    const [desktopCollapsed, setCollapsed] = useState(false)
+    const collapsed = desktopCollapsed && !mobileOpen
     const [tab, setTab] = useState("code")
     const [activeFile, setActiveFile] = useState(0)
     const [activeArtifact, setActiveArtifact] = useState(0)
@@ -162,7 +164,7 @@ ${jsFile?.content || ""}
                 duration: 0.25,
                 ease: easeInOut
             }}
-            className='hidden lg:flex h-full border-l border-white/[0.06] flex-col overflow-hidden shrink-0'
+            className='flex max-lg:w-full! h-full border-l border-white/[0.06] flex-col overflow-hidden shrink-0'
         >
 
             {!collapsed ? (
@@ -173,9 +175,10 @@ ${jsFile?.content || ""}
 
                         <button
                             className='flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors bg-transparent border-none cursor-pointer shrink-0'
-                            onClick={() => setCollapsed(true)}
+                            aria-label={mobileOpen ? 'Close artifacts' : 'Collapse artifacts'}
+                            onClick={() => mobileOpen ? onClose() : setCollapsed(true)}
                         >
-                            <PanelRightClose size={16} />
+                            {mobileOpen ? <X size={16} /> : <PanelRightClose size={16} />}
                         </button>
 
                         <div className='flex items-center gap-2 flex-1 min-w-0'>
@@ -348,7 +351,7 @@ ${jsFile?.content || ""}
 
                         /* PDF Preview */
                         pdfFile?.url ? (
-                            <div className='flex-1 overflow-hidden bg-white'>
+                            <div className='flex-1 min-h-0 overflow-hidden bg-white'>
                                 <iframe
                                     title={pdfFile.name || "Generated PDF"}
                                     src={pdfFile.url}
@@ -436,7 +439,7 @@ ${jsFile?.content || ""}
             ) : (
 
                 /* Collapsed sidebar */
-                <div className='hidden lg:flex h-full border-l border-white/[0.06] bg-[#0d0f14] flex-col items-center py-4 gap-3 shrink-0'>
+                <div className='flex max-lg:w-full! h-full border-l border-white/[0.06] bg-[#0d0f14] flex-col items-center py-4 gap-3 shrink-0'>
 
                     <button
                         className='flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors bg-transparent border-none cursor-pointer shrink-0'

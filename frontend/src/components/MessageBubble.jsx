@@ -39,7 +39,8 @@ function MessageBubble({ role, content, images = [] }) {
 
             const link = document.createElement("a")
             link.href = blobUrl
-            link.download = `buildora-image-${Date.now()}.png`
+            const extension = blob.type === "image/jpeg" ? "jpg" : blob.type === "image/webp" ? "webp" : "png"
+            link.download = `buildora-image-${Date.now()}.${extension}`
 
             document.body.appendChild(link)
             link.click()
@@ -57,7 +58,7 @@ function MessageBubble({ role, content, images = [] }) {
 
     return (
         <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-            <div className={`w-fit max-w-[92vw] md:max-w-[72%]
+            <div className={`w-fit min-w-0 max-w-full md:max-w-[82%] lg:max-w-[72%] [overflow-wrap:anywhere]
                 px-4 py-2.5 rounded-2xl
                 break-words overflow-hidden
                 leading-relaxed
@@ -72,7 +73,7 @@ function MessageBubble({ role, content, images = [] }) {
                             <img
                                 key={i}
                                 src={img}
-                                alt={`Generated image ${i + 1}`}
+                                alt={`${isUser ? 'Attached' : 'Generated'} image ${i + 1}`}
                                 onClick={() => setLightBox(img)}
                                 loading="lazy"
                                 onError={(e) => e.currentTarget.remove()}

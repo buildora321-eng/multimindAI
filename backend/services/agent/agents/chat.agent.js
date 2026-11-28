@@ -1,32 +1,32 @@
 import { AIMessage, SystemMessage, HumanMessage } from "@langchain/core/messages"
 import { getModel } from "../config/llmModels.js"
-import { getMemory } from "../config/memory.js"
+import { getMessages } from "../utils/getMessages.js"
 
 export const chatAgent = async (state) => {
 
 
     try {
 
-        const llm = await getModel(state.agent || "chat")
+        const llm = await getModel(state.screenshot ? "screenshot" : state.agent || "chat")
 
 
-    const history = await getMemory(state.conversationId)
+    const history = await getMessages(state.conversationId, state.userId, state.userMessageId)
 
     const searchContext = state.searchResults ? `
     Web Search Results:
 
 ${JSON.stringify(state.searchResults)}
 
-Answer the user using only the above search results.
+Use these results for web facts. The current UTC timestamp below takes precedence over any clock or today's date in search results.
 ` : ""
 
 
 const systemPrompt = ` You are multimindAI, an intelligent AI assistant.
+The current UTC timestamp is ${new Date().toISOString()}.
+Use it for current date references. Never quote a live time from a search snippet. If the user's time zone is unknown, ask or label the time as UTC.
  
   ${searchContext}
-  If searchContext exists:
-  -Use search results to answer.
-  -Do not mentio internal tools.
+  When search context is present, use it to answer web questions without naming internal tools.
 
 
     Rules:
@@ -58,19 +58,23 @@ history.forEach(msg => {
     }
 });
 
-messages.push(new HumanMessage(state.prompt))
-
-console.log(messages)
-
+messages.push(new HumanMessage(state.screenshot ? [
+    { type: "text", text: state.prompt },
+    { type: "image_url", image_url: { url: state.screenshot } }
+] : state.prompt))
 
 const response = await llm.invoke(messages)
 
 return {
     ...state,
-    aiResponse: response.content,
+    aiResponse: state.screenshot ? response.text : response.content,
 }
         
     } catch (error) {
+        if (state.screenshot) {
+            console.error("Screenshot analysis failed", error?.status ?? error?.code ?? "unknown error")
+            return { aiResponse: "Screenshot analysis failed. Please try sending the image again." }
+        }
         return {
     ...state,
     aiResponse: "❌ Failed to generate Response."

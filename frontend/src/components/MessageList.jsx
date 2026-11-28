@@ -1,17 +1,27 @@
 
-import React from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
-import MessageBubble from './MessageBubble'
+import { LoaderCircle } from 'lucide-react'
+import ChatMessage from './ChatMessage'
 
 function MessageList() {
     const { selectedConversation } = useSelector(state => state.conversation)
-    const { messages } = useSelector(state => state.message)
+    const { messages, pendingConversationId } = useSelector(state => state.message)
+    const conversationId = selectedConversation?._id
+    const responding = Boolean(conversationId && pendingConversationId === conversationId)
+    const lastMessageKey = messages.at(-1)?._id ?? messages.length
+    const messageList = useRef(null)
+
+    useLayoutEffect(() => {
+        const list = messageList.current
+        if (list) list.scrollTop = list.scrollHeight
+    }, [lastMessageKey, responding, conversationId])
 
     return (
-        <div className='flex-1 overflow-y-auto px-6 py-6 space-y-5
+        <div ref={messageList} className='flex-1 min-h-0 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 space-y-5
         [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
 
-            {messages.length === 0 || !selectedConversation ? (
+            {(!messages.length && !responding) || !selectedConversation ? (
                 <div className="h-full flex flex-col items-center justify-center gap-4
                 text-center">
 
@@ -46,14 +56,15 @@ function MessageList() {
             ) : (
                 <div className='space-y-5'>
                     {messages.map((msg, i) => (
-                        <div key={msg._id || `${msg.role}-${i}`}>
-                            <MessageBubble
-                                role={msg?.role}
-                                content={msg?.content}
-                                images={Array.isArray(msg?.images) ? msg.images : []}
-                            />
-                        </div>
+                        <ChatMessage key={`${conversationId}:${msg._id || `${msg.role}-${i}`}`}
+                            conversationId={conversationId} message={msg} responding={responding} />
                     ))}
+                    {responding && (
+                        <div role="status" className="flex items-center gap-2 px-4 py-2 text-sm text-slate-300">
+                            <LoaderCircle aria-hidden="true" size={16} className="motion-safe:animate-spin text-indigo-400" />
+                            Generating a response…
+                        </div>
+                    )}
                 </div>
             )}
         </div>

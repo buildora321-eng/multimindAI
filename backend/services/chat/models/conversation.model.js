@@ -5,6 +5,10 @@ const conversationSchema=new mongoose.Schema({
         type:String,
         default:"New Chat"
     },
+    deletedAt: {
+        type: Date,
+        default: null
+    },
     userId:{
         type:String
     }

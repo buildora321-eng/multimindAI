@@ -1,18 +1,19 @@
 
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import MessageList from './MessageList'
 import Nav from './Nav.jsx'
 import ChatInput from './ChatInput'
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import getMessages from '../features/getMessages'
 import { setArtifacts, setMessages } from '../redux/messageSlice'
 
-function ChatArea() {
+function ChatArea({ onOpenHistory, onOpenArtifacts }) {
     const { selectedConversation } = useSelector(
         state => state.conversation
     )
 
     const dispatch = useDispatch()
+    const store = useStore()
 
     useEffect(() => {
         let active = true
@@ -38,10 +39,13 @@ function ChatArea() {
                         ? data.messages
                         : []
 
-                dispatch(setMessages(messages))
+                const localMessages = store.getState().message.messages
+                const loadedIds = new Set(messages.map(message => message._id))
+                const currentMessages = [...messages, ...localMessages.filter(message => !loadedIds.has(message._id))]
+                dispatch(setMessages(currentMessages))
 
-                // Restore ALL artifacts from this conversation
-                const allArtifacts = messages
+                // Restore all artifacts from the conversation.
+                const allArtifacts = currentMessages
                     .filter(message =>
                         message.role === "assistant" &&
                         Array.isArray(message.artifacts)
@@ -65,11 +69,11 @@ function ChatArea() {
         return () => {
             active = false
         }
-    }, [selectedConversation?._id, dispatch])
+    }, [selectedConversation?._id, dispatch, store])
 
     return (
-        <div className='flex-1 flex flex-col min-w-0'>
-            <Nav />
+        <div className='flex-1 flex flex-col min-w-0 min-h-0'>
+            <Nav onOpenHistory={onOpenHistory} onOpenArtifacts={onOpenArtifacts} />
             <MessageList />
             <ChatInput />
         </div>

@@ -1,5 +1,6 @@
 import { getModel } from "../config/llmModels.js"
 export const router = async (state) => {
+    if (state.screenshot) return { agent: "chat" }
 
     if (state.agent && state.agent !== "auto") {
 

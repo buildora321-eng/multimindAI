@@ -54,7 +54,7 @@ app.use(
 app.use(
     "/api/agent",
     protect,
-    Proxy(process.env.AGENT_SERVICE)
+    proxyWithHeader(process.env.AGENT_SERVICE, { limit: "6mb" })
 );
 
 // Current user route

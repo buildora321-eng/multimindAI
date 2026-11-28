@@ -1,5 +1,4 @@
 import { ChatGroq } from "@langchain/groq"
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai"
 import { ChatOpenRouter } from "@langchain/openrouter";
 
 
@@ -8,8 +7,8 @@ const groq=new ChatGroq({
     
 })
 
-const gemini=new ChatGoogleGenerativeAI({
-    model:"gemini-2.5-flash"
+const screenshotModel = new ChatGroq({
+    model: "qwen/qwen3.8-27b"
 })
 
 const openrouter= new ChatOpenRouter({
@@ -20,6 +19,8 @@ const openrouter= new ChatOpenRouter({
 
 export const getModel=async (agent)=>{
     switch (agent) {
+        case "screenshot":
+            return screenshotModel;
         case "chat":
             return groq;
         case "search" :

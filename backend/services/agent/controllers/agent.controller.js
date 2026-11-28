@@ -1,24 +1,54 @@
 
 import axios from "axios";
 import { graph } from "../graph/graph.js";
-import { addMessage } from "../config/memory.js";
+import { getClockAnswer } from "../utils/getClockAnswer.js";
+
+const maxScreenshotBytes = 4 * 1024 * 1024;
+const screenshotPattern = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+const isScreenshot = value => {
+    if (typeof value !== "string" || value.length > Math.ceil(maxScreenshotBytes / 3) * 4 + 32) return false;
+    const match = screenshotPattern.exec(value);
+    if (!match) return false;
+    const [, format, encoded] = match;
+    const bytes = Buffer.from(encoded, "base64");
+    if (bytes.length > maxScreenshotBytes || bytes.toString("base64") !== encoded) return false;
+
+    if (format === "png") return bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+    if (format === "jpeg") return bytes.subarray(0, 3).toString("hex") === "ffd8ff";
+    return bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+        bytes.subarray(8, 12).toString("ascii") === "WEBP";
+};
 
 export const agent = async (req, res) => {
     try {
-        const { prompt, conversationId, agent } = req.body;
+        const { prompt, conversationId, agent, screenshot } = req.body;
+        if (screenshot !== undefined && !isScreenshot(screenshot)) {
+            return res.status(400).json({ message: "Attach a PNG, JPEG, or WebP image up to 4 MiB." });
+        }
+
+        const userId = req.headers["x-user-id"];
+        if (!userId) return res.sendStatus(401);
+        const chatOptions = { headers: { "x-user-id": userId } };
 
         // Save user message
-        await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
+        const { data: userMessage } = await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
             conversationId,
             role: "user",
-            content: prompt
-        });
+            content: prompt,
+            ...(screenshot ? { images: [screenshot] } : {})
+        }, chatOptions);
 
-        // Run agent graph
-        const result = await graph.invoke({
+        const clockAnswer = !screenshot && (!agent || ["auto", "chat", "search"].includes(agent))
+            ? getClockAnswer(prompt)
+            : null;
+        const result = clockAnswer ? { aiResponse: clockAnswer } : await graph.invoke({
             prompt,
             conversationId,
-            agent
+            agent,
+            screenshot,
+            userId,
+            userMessageId: userMessage._id
         });
 
         const response = result.aiResponse || "";
@@ -61,29 +91,29 @@ export const agent = async (req, res) => {
             }))
             : [];
 
-        // Save conversation memory
-        await addMessage(conversationId, "user", prompt);
-        await addMessage(conversationId, "assistant", response);
-
         // Save assistant message, images and artifacts
-        await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
+        const { data: assistantMessage } = await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
             conversationId,
             role: "assistant",
             content: response,
             images,
             artifacts
-        });
+        }, chatOptions);
 
         // Return response and artifacts to frontend
         return res.status(200).json({
             answer: response,
+            userMessageId: userMessage._id,
+            assistantMessageId: assistantMessage._id,
             images,
             artifacts
         });
 
     } catch (error) {
-        console.error("Agent controller error:", error);
-        console.error("Error response:", error.response?.data);
+        if (error.response?.status === 404) {
+            return res.status(404).json({ message: "Conversation not found." });
+        }
+        console.error("Agent controller error:", error.message);
 
         return res.status(500).json({
             message: "Agent error",

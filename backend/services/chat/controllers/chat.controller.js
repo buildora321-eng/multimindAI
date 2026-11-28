@@ -1,12 +1,25 @@
 
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import { isObjectIdOrHexString } from "mongoose";
+
+const ownedConversation = (req, id) => ({
+    _id: id,
+    userId: req.headers["x-user-id"],
+    deletedAt: null
+});
+
+const conversationExists = (req, id) =>
+    Boolean(req.headers["x-user-id"]) && isObjectIdOrHexString(id) &&
+    Conversation.exists(ownedConversation(req, id));
+
+const conversationNotFound = res => res.status(404).json({ message: "Conversation not found." });
 
 export const createConversation = async (req, res) => {
     try {
         const userId = req.headers["x-user-id"];
 
-        console.log("userId", userId);
+        if (!userId) return res.sendStatus(401);
 
         const conversation = await Conversation.create({
             userId: userId
@@ -27,10 +40,11 @@ export const getConversations = async (req, res) => {
     try {
         const userId = req.headers["x-user-id"];
 
-        console.log("userId", userId);
+        if (!userId) return res.sendStatus(401);
 
         const conversations = await Conversation.find({
-            userId: userId
+            userId,
+            deletedAt: null
         }).sort({
             updatedAt: -1
         });
@@ -50,8 +64,10 @@ export const updateConversation = async (req, res) => {
     try {
         const { id, title } = req.body;
 
-        const conversation = await Conversation.findByIdAndUpdate(
-            id,
+        if (!req.headers["x-user-id"] || !isObjectIdOrHexString(id)) return conversationNotFound(res);
+
+        const conversation = await Conversation.findOneAndUpdate(
+            ownedConversation(req, id),
             { title },
             { new: true }
         );
@@ -82,6 +98,8 @@ export const saveMessage = async (req, res) => {
             images,
             artifacts
         } = req.body;
+
+        if (!await conversationExists(req, conversationId)) return conversationNotFound(res);
 
         // Prepare artifacts for MongoDB.
         // Preserve Buildora source files, but remove Base64 binary data.
@@ -132,9 +150,13 @@ export const saveMessage = async (req, res) => {
         });
 
         // Update conversation timestamp
-        await Conversation.findByIdAndUpdate(conversationId, {
+        const updated = await Conversation.updateOne(ownedConversation(req, conversationId), {
             updatedAt: new Date()
         });
+        if (updated.matchedCount === 0) {
+            await Message.deleteOne({ _id: message._id });
+            return conversationNotFound(res);
+        }
 
         return res.status(200).json(message);
 
@@ -147,13 +169,65 @@ export const saveMessage = async (req, res) => {
     }
 };
 
+export const editMessage = async (req, res) => {
+    const { conversationId, messageId } = req.params;
+    const { content } = req.body ?? {};
+    if (typeof content !== "string" || !content.trim() || Buffer.byteLength(content) > 90 * 1024) {
+        return res.status(400).json({ message: "Enter a message of up to 90 KiB." });
+    }
+
+    if (!await conversationExists(req, conversationId) || !isObjectIdOrHexString(messageId)) {
+        return res.sendStatus(404);
+    }
+    const message = await Message.findOneAndUpdate(
+        { _id: messageId, conversationId },
+        { content: content.trim() },
+        { returnDocument: "after", runValidators: true }
+    ).select("content");
+    if (!message) return res.sendStatus(404);
+    return res.json(message);
+};
+
+export const deleteMessage = async (req, res) => {
+    const { conversationId, messageId } = req.params;
+    if (!await conversationExists(req, conversationId) || !isObjectIdOrHexString(messageId)) {
+        return res.sendStatus(404);
+    }
+    await Message.deleteOne({ _id: messageId, conversationId });
+    return res.sendStatus(204);
+};
+
+export const deleteConversation = async (req, res) => {
+    const { conversationId } = req.params;
+    const userId = req.headers["x-user-id"];
+    if (!userId || !isObjectIdOrHexString(conversationId)) return conversationNotFound(res);
+
+    // Mark the conversation first so an in-flight agent response cannot revive it.
+    const conversation = await Conversation.findOneAndUpdate(
+        { _id: conversationId, userId },
+        { $set: { deletedAt: new Date() }, $unset: { title: "" } }
+    );
+    if (!conversation) return conversationNotFound(res);
+    await Message.deleteMany({ conversationId });
+    return res.sendStatus(204);
+};
+
 export const getMessage = async (req, res) => {
     try {
-        const messages = await Message.find({
-            conversationId: req.params.conversationId
-        }).sort({
-            createdAt: 1
-        });
+        const { conversationId } = req.params;
+        if (!await conversationExists(req, conversationId)) return conversationNotFound(res);
+
+        const { beforeMessage } = req.query;
+        if (req.query.history === "1") {
+            if (!isObjectIdOrHexString(beforeMessage)) return res.sendStatus(400);
+            const messages = await Message.find({
+                conversationId,
+                _id: { $ne: beforeMessage }
+            }).select("role content").sort({ createdAt: -1, _id: -1 }).limit(20).lean();
+            return res.status(200).json(messages.reverse());
+        }
+
+        const messages = await Message.find({ conversationId }).sort({ createdAt: 1, _id: 1 });
 
         return res.status(200).json(messages);
 

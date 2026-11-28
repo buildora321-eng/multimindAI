@@ -6,7 +6,10 @@ export const agentState = Annotation.Root({
     aiResponse: Annotation(),
     agent: Annotation(),
     conversationId: Annotation(),
+    userId: Annotation(),
+    userMessageId: Annotation(),
     searchResults: Annotation(),
+    screenshot: Annotation(),
     images: Annotation({
         reducer: (current, update) => update ?? current,
         default: () => []

@@ -13,6 +13,11 @@ const conversationSlice = createSlice({
         addConversation: (state, action) => {
             state.conversations.unshift(action.payload);
         },
+        removeConversation: (state, action) => {
+            const id = action.payload
+            state.conversations = state.conversations.filter(conversation => conversation._id !== id)
+            if (state.selectedConversation?._id === id) state.selectedConversation = null
+        },
         setSelectedConversation: (state, action) => {
             state.selectedConversation = action.payload
         },
@@ -31,6 +36,6 @@ const conversationSlice = createSlice({
     }
 });
 
-export const { setConversations, addConversation, setSelectedConversation, setConvTitle } = conversationSlice.actions;
+export const { setConversations, addConversation, setSelectedConversation, setConvTitle, removeConversation } = conversationSlice.actions;
 
 export default conversationSlice.reducer;

@@ -5,6 +5,7 @@ const messageSlice = createSlice({
     initialState: {
         messages: [],
         artifacts:[],
+        pendingConversationId: null,
    
     },
     reducers: {
@@ -14,6 +15,38 @@ const messageSlice = createSlice({
         addMessage: (state, action) => {
             state.messages.push(action.payload)
         },
+        setPendingConversation: (state, action) => {
+            state.pendingConversationId = action.payload;
+        },
+        finishTurn: (state, action) => {
+            const { temporaryId, userMessage, assistantMessage } = action.payload;
+            const index = state.messages.findIndex(message => message._id === temporaryId);
+            const alreadyLoaded = state.messages.some(message => message._id === userMessage._id);
+            if (index !== -1) {
+                if (alreadyLoaded) state.messages.splice(index, 1);
+                else state.messages[index] = userMessage;
+            } else if (!alreadyLoaded) {
+                state.messages.push(userMessage);
+            }
+            if (!state.messages.some(message => message._id === assistantMessage._id)) {
+                state.messages.push(assistantMessage);
+            }
+        },
+        updateMessage: (state, action) => {
+            const { id, content } = action.payload;
+            const message = state.messages.find(item => item._id === id);
+            if (message) message.content = content;
+        },
+        removeMessage: (state, action) => {
+            const removed = state.messages.find(message => message._id === action.payload);
+            state.messages = state.messages.filter(message => message._id !== action.payload);
+            if (removed?.artifacts?.length) {
+                const remaining = state.messages.flatMap(message => message.artifacts ?? []);
+                state.artifacts = state.artifacts.filter(artifact =>
+                    remaining.some(item => JSON.stringify(item) === JSON.stringify(artifact))
+                );
+            }
+        },
         setArtifacts: (state, action) => {
             state.artifacts=action.payload
         },
@@ -22,6 +55,6 @@ const messageSlice = createSlice({
     }
 });
 
-export const {setMessages,addMessage,setArtifacts} =messageSlice.actions;
+export const { setMessages, addMessage, setArtifacts, setPendingConversation, finishTurn, updateMessage, removeMessage } =messageSlice.actions;
 
 export default messageSlice.reducer;
