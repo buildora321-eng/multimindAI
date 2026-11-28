@@ -10,7 +10,9 @@ import protect from "./middleware/auth.middleware.js";
 import { frontendCors } from "./middleware/frontendCors.js";
 import { proxyError } from "./utils/proxyError.js";
 import { proxyWithHeader } from "./utils/proxyWithHeader.js";
-import { gatewaySecretHeader, normalizeClientIp, readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
+import { createAuthProxy } from "./utils/authProxy.js";
+import { readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
+import { getSessionId } from "../shared/auth/session.js";
 
 const port = process.env.PORT;
 const app = express();
@@ -26,21 +28,11 @@ app.use(frontendCors(process.env.FRONTEND_URL));
 app.use(morgan("dev"));
 app.use(cookieParser());
 
-// Existing authentication routes
-app.use("/api/auth", (req, res, next) => {
-    const clientIp = normalizeClientIp(req.ip);
-    if (!clientIp || (trustProxyHops === "1" && !req.ips.length)) {
-        return res.status(503).json({ message: "Authentication is temporarily unavailable." });
-    }
-    req.authClientIp = clientIp;
-    next();
-}, Proxy(process.env.AUTH_SERVICE, {
-    proxyErrorHandler: proxyError,
-    proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
-        proxyReqOpts.headers["x-client-ip"] = srcReq.authClientIp;
-        proxyReqOpts.headers[gatewaySecretHeader] = authGatewaySecret;
-        return proxyReqOpts;
-    }
+app.use("/api/auth", createAuthProxy({
+    authService: process.env.AUTH_SERVICE,
+    authGatewaySecret,
+    trustProxyHops,
+    getSessionId
 }));
 
 // Generated PDF and PPT files
