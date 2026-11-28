@@ -1,5 +1,5 @@
 
-import axios from "axios";
+import { chatUnavailable, saveChatMessage } from "../utils/chatService.js";
 import { graph } from "../graph/graph.js";
 import { getClockAnswer } from "../utils/getClockAnswer.js";
 
@@ -32,7 +32,7 @@ export const agent = async (req, res) => {
         const chatOptions = { headers: { "x-user-id": userId } };
 
         // Save user message
-        const { data: userMessage } = await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
+        const { data: userMessage } = await saveChatMessage({
             conversationId,
             role: "user",
             content: prompt,
@@ -92,7 +92,7 @@ export const agent = async (req, res) => {
             : [];
 
         // Save assistant message, images and artifacts
-        const { data: assistantMessage } = await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
+        const { data: assistantMessage } = await saveChatMessage({
             conversationId,
             role: "assistant",
             content: response,
@@ -110,6 +110,13 @@ export const agent = async (req, res) => {
         });
 
     } catch (error) {
+        if (chatUnavailable(error)) {
+            console.warn("Agent chat upstream unavailable", { status: error.response?.status, code: error.code });
+            return res.set("Retry-After", "5").status(503).json({
+                code: "SERVICE_UNAVAILABLE",
+                message: "The chat service is starting or temporarily unavailable."
+            });
+        }
         if (error.response?.status === 404) {
             return res.status(404).json({ message: "Conversation not found." });
         }

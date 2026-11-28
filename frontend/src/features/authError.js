@@ -1,3 +1,5 @@
+import { isTemporarilyUnavailable, serviceUnavailableMessage } from "./apiAvailability"
+
 export function authErrorMessage(error, fallback) {
     if (error.code === "auth/unauthorized-domain") {
         return "Google sign-in is unavailable on this domain. Use email and password or contact support.";
@@ -13,9 +15,7 @@ export function authErrorMessage(error, fallback) {
         return "The authentication service is temporarily limiting requests. Wait a moment before trying again.";
     }
 
-    if (error.code === "ERR_NETWORK") {
-        return "Couldn\u2019t reach the authentication service. Check your connection or try again shortly.";
-    }
+    if (isTemporarilyUnavailable(error)) return serviceUnavailableMessage
 
     const details = response?.data;
     const validation = details?.errors && Object.values(details.errors)[0];

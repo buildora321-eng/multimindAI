@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import sendMessage from '../features/sendMessage'
 import getMessages from '../features/getMessages'
+import { isTemporarilyUnavailable } from '../features/apiAvailability'
 import { createConversation } from '../features/createConversation.js'
 import {
     Paperclip,
@@ -50,6 +51,8 @@ function ChatInput() {
     const [value, setValue] = useState('')
     const [selectedAgent, setSelectedAgent] = useState("Auto")
     const [isSending, setIsSending] = useState(false)
+    const sending = useRef(false)
+    const [sendError, setSendError] = useState("")
 
     const [attachments, setAttachments] = useState([])
     const [isReading, setIsReading] = useState(false)
@@ -203,7 +206,7 @@ function ChatInput() {
 
     const handleSendMessage = async () => {
         const draft = value.trim()
-        if ((!draft && attachments.length === 0) || isSending || isReading || isListening) return
+        if ((!draft && attachments.length === 0) || sending.current || isReading || isListening) return
 
         const screenshot = attachments.find(file => file.image)?.image
         const textFiles = attachments.filter(file => !file.image)
@@ -212,6 +215,8 @@ function ChatInput() {
             ? `${question}\n\nAttached files (reference material):\n${JSON.stringify(textFiles.map(({ path, content }) => ({ path, content })), null, 2)}`
             : question
 
+        sending.current = true
+        setSendError("")
         textarea.current?.focus({ preventScroll: true })
         setIsSending(true)
         setValue("")
@@ -227,9 +232,7 @@ function ChatInput() {
                 const conv = await createConversation()
 
                 if (!conv?._id) {
-                    setValue(current => current || draft)
-                    console.error("Failed to create conversation")
-                    return
+                    throw new Error("Conversation was not confirmed")
                 }
 
                 const canSelectNewConversation = isCurrentConversation()
@@ -280,7 +283,7 @@ function ChatInput() {
             const data = await sendMessage(payload)
             if (!isCurrentConversation()) return
 
-            if (data == null) throw new Error("No response from the agent")
+            if (!data?.assistantMessageId) throw new Error("The agent did not confirm the reply")
 
             const generatedArtifacts = Array.isArray(data.artifacts) ? data.artifacts : []
             dispatch(finishTurn({
@@ -297,10 +300,16 @@ function ChatInput() {
             dispatch(setArtifacts(mergeArtifacts(store.getState().message.artifacts, generatedArtifacts)))
 
         } catch (error) {
-            console.error("Error sending message:", error)
+            const unavailable = isTemporarilyUnavailable(error)
+            if (!conversation?._id) {
+                setValue(current => current || draft)
+                setSendError(unavailable
+                    ? "The chat service is starting or unavailable. Refresh your conversation list before trying again."
+                    : "Couldn\u2019t confirm the new conversation. Refresh your conversation list and try again.")
+            }
 
             if (conversation?._id && isCurrentConversation()) {
-                const savedMessages = await getMessages(conversation._id)
+                const savedMessages = await getMessages(conversation._id).catch(() => [])
                 if (isCurrentConversation()) {
                     dispatch(removeMessage(temporaryId))
                     const displayed = new Set(store.getState().message.messages.map(message => message._id))
@@ -309,12 +318,15 @@ function ChatInput() {
                     }
                     dispatch(addMessage({
                         role: "assistant",
-                        content: "Sorry, something went wrong. Please try again."
+                        content: unavailable
+                            ? "The service is starting or unavailable. Check the conversation before resending, since your message may already have been saved."
+                            : "Sorry, something went wrong. Please try again."
                     }))
                 }
             }
         } finally {
             dispatch(setPendingConversation(null))
+            sending.current = false
             setIsSending(false)
         }
     }
@@ -389,6 +401,7 @@ function ChatInput() {
                         ))}
                     </ul>
                 )}
+                {sendError && <p role="alert" className="text-xs text-red-300">{sendError}</p>}
                 {isReading && <p role="status" className="text-xs text-slate-300">Reading attachments…</p>}
                 {attachmentNotice && <p role="status" className="text-xs text-amber-300">{attachmentNotice}</p>}
                 {voiceError && <p role="status" className="text-xs text-amber-300">{voiceError}</p>}

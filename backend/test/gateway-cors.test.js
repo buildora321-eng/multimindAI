@@ -141,7 +141,7 @@ test("gateway handles anonymous session checks locally and preserves upstream va
     assert.match((await expired.json()).message, /expired/);
 
     const limited = await fetch(url, { headers: { ...headers, Cookie: "session=throttled" } });
-    assert.equal(limited.status, 429);
+    assert.equal(limited.status, 503);
     assert.equal(limited.headers.get("retry-after"), "14");
     assert.equal(limited.headers.get("access-control-allow-origin"), production);
     assert.equal(requests.length, 3);

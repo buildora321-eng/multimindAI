@@ -9,6 +9,9 @@ import { getCurrentUser } from "./controllers/user.controller.js";
 import protect from "./middleware/auth.middleware.js";
 import { frontendCors } from "./middleware/frontendCors.js";
 import { proxyError } from "./utils/proxyError.js";
+import { upstreamOptions, AGENT_TIMEOUT_MS } from "./utils/upstream.js";
+import { registerHealth, serviceUrl } from "../shared/serviceRuntime.js";
+import redis from "../shared/redis/redis.js";
 import { proxyWithHeader } from "./utils/proxyWithHeader.js";
 import { createAuthProxy } from "./utils/authProxy.js";
 import { readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
@@ -27,9 +30,14 @@ app.use(frontendCors(process.env.FRONTEND_URL));
 
 app.use(morgan("dev"));
 app.use(cookieParser());
+registerHealth(app, () => redis.status === "ready");
+
+const authService = serviceUrl("AUTH_SERVICE");
+const chatService = serviceUrl("CHAT_SERVICE");
+const agentService = serviceUrl("AGENT_SERVICE");
 
 app.use("/api/auth", createAuthProxy({
-    authService: process.env.AUTH_SERVICE,
+    authService,
     authGatewaySecret,
     trustProxyHops,
     getSessionId
@@ -39,7 +47,8 @@ app.use("/api/auth", createAuthProxy({
 // Forward requests to the agent service (port 8003)
 app.use(
     "/generated",
-    Proxy(process.env.AGENT_SERVICE, {
+    Proxy(agentService, {
+        ...upstreamOptions("generated", AGENT_TIMEOUT_MS),
         proxyErrorHandler: proxyError,
         proxyReqPathResolver: (req) => `/generated${req.url}`
     })
@@ -49,14 +58,14 @@ app.use(
 app.use(
     "/api/chat",
     protect,
-    proxyWithHeader(process.env.CHAT_SERVICE)
+    proxyWithHeader(chatService, "chat")
 );
 
 // Existing agent routes
 app.use(
     "/api/agent",
     protect,
-    proxyWithHeader(process.env.AGENT_SERVICE, { limit: "6mb" })
+    proxyWithHeader(agentService, "agent", { limit: "6mb" })
 );
 
 // Current user route

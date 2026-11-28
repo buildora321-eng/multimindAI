@@ -1,8 +1,11 @@
 import proxy from "express-http-proxy"
 import { proxyError } from "./proxyError.js"
+import { upstreamOptions, AGENT_TIMEOUT_MS } from "./upstream.js"
 
-export const proxyWithHeader = (serviceUrl, options) => {
+export const proxyWithHeader = (serviceUrl, service, options) => {
+    const upstream = upstreamOptions(service, service === "agent" ? AGENT_TIMEOUT_MS : undefined)
     return proxy(serviceUrl, {
+        ...upstream,
         proxyErrorHandler: proxyError,
         ...options,
         proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
@@ -10,7 +13,7 @@ export const proxyWithHeader = (serviceUrl, options) => {
 
                 proxyReqOpts.headers["x-user-id"] = srcReq.user.userId
             }
-            return proxyReqOpts
+            return upstream.proxyReqOptDecorator(proxyReqOpts)
         }
     })
 }

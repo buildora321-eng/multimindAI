@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { setUserdata } from '../redux/userSlice'
 import { useDispatch, useSelector } from 'react-redux'
 import { getConversations } from '../features/getConversations'
+import { serviceUnavailableMessage } from '../features/apiAvailability'
 import { removeConversation, setConversations, setSelectedConversation } from '../redux/conversationSlice'
 import logOut from '../features/logOut'
 import api from '../../utils/axios'
@@ -20,6 +21,7 @@ function SideBar({ mobileOpen, onClose }) {
     const pendingConversationId = useSelector(state => state.message.pendingConversationId)
     const [deletingId, setDeletingId] = useState(null)
     const [deleteError, setDeleteError] = useState("")
+    const [historyError, setHistoryError] = useState("")
 
     const deleteChat = async conversation => {
         if (deletingId || conversation._id === pendingConversationId ||
@@ -36,11 +38,13 @@ function SideBar({ mobileOpen, onClose }) {
         }
     }
     useEffect(() => {
-        const getConv = async () => {
-            const data = await getConversations()
-            dispatch(setConversations(data))
-        }
-        getConv()
+        let active = true
+        getConversations().then(data => {
+            if (active) dispatch(setConversations(data))
+        }).catch(() => {
+            if (active) setHistoryError(serviceUnavailableMessage)
+        })
+        return () => { active = false }
     }, [userData?._id, dispatch])
 
 
@@ -144,7 +148,7 @@ ${isActive ? "bg-indigo-500/15 text-indigo-400" : "bg-white/[0.05] text-slate-50
                         </div>
                     )}
 
-                {deleteError && <p role="alert" className="px-4 text-xs text-red-300">{deleteError}</p>}
+                {(deleteError || historyError) && <p role="alert" className="px-4 text-xs text-red-300">{deleteError || historyError}</p>}
                 <div className='flex-1 overflow-y-auto px-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
                     {conversations.map((conv) => {
                         const isActive = selectedConversation?._id == conv?._id

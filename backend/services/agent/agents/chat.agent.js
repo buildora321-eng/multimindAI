@@ -1,6 +1,7 @@
 import { AIMessage, SystemMessage, HumanMessage } from "@langchain/core/messages"
 import { getModel } from "../config/llmModels.js"
 import { getMessages } from "../utils/getMessages.js"
+import { chatUnavailable } from "../utils/chatService.js"
 
 export const chatAgent = async (state) => {
 
@@ -71,6 +72,7 @@ return {
 }
         
     } catch (error) {
+        if (chatUnavailable(error)) throw error
         if (state.screenshot) {
             console.error("Screenshot analysis failed", error?.status ?? error?.code ?? "unknown error")
             return { aiResponse: "Screenshot analysis failed. Please try sending the image again." }

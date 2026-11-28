@@ -26,7 +26,7 @@ function App() {
 
 
   if (!authChecked) {
-    return <div className="h-screen flex items-center justify-center bg-[#0d0f14] text-sm text-slate-400">Checking your session...</div>
+    return <div className="h-screen flex items-center justify-center bg-[#0d0f14] text-sm text-slate-400">Checking your session. This may take a moment while the service starts.</div>
   }
 
   return (

@@ -1,14 +1,9 @@
-import React from 'react'
-import api from '../../utils/axios'
+import api from "../../utils/axios"
+import { readWithRetry } from "./apiAvailability"
 
 async function getMessages(id) {
-try {
-  const {data}=await api.get(`/api/chat/get-messages/${id}`)
-  return data
-} catch (error) {
-  console.log(error)
-  return []
-}
+    const { data } = await readWithRetry(signal => api.get(`/api/chat/get-messages/${id}`, { signal }))
+    return data
 }
 
 export default getMessages

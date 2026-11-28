@@ -1,15 +1,6 @@
-import React from 'react'
 import api from '../../utils/axios'
 
-
-async function sendMessage(payload) {
-try {
-    const {data}=await api.post("/api/agent/chat",payload)
+export default async function sendMessage(payload) {
+    const { data } = await api.post("/api/agent/chat", payload, { timeout: 250_000 })
     return data
-} catch (error) {
-    console.log(error)
-    return null
 }
-}
-
-export default sendMessage

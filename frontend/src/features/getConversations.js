@@ -1,11 +1,7 @@
 import api from "../../utils/axios"
+import { readWithRetry } from "./apiAvailability"
 
-export const getConversations=async () => {
-try {
-    const {data}=await api.get("/api/chat/get-conversations")
-  return data
-} catch (error) {
-    console.log(error)
-    return []
-}
+export async function getConversations() {
+    const { data } = await readWithRetry(signal => api.get("/api/chat/get-conversations", { signal }))
+    return data
 }

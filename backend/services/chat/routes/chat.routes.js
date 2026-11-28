@@ -3,7 +3,11 @@ import { createConversation, deleteConversation, deleteMessage, editMessage, get
 
 const router=express.Router()
 
-router.get("/create-conversation",createConversation)
+router.post("/create-conversation",createConversation)
+router.get("/create-conversation", (req, res, next) => {
+    res.set("Cache-Control", "no-store")
+    next()
+}, createConversation)
 router.get("/get-conversations",getConversations)
 router.post("/update-conversation",updateConversation)
 router.post("/save-message",saveMessage)
