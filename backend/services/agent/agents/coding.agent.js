@@ -1,4 +1,5 @@
 import { getModel } from "../config/llmModels.js"
+import { CodingProviderError, invokeCodingStage } from "../utils/codingProvider.js"
 
 export const generateProjectFiles = async (model, prompt) => {
     const retryPrompt = `${prompt}
@@ -27,10 +28,10 @@ Use minimal markup, shared CSS rules, and no optional JavaScript. Return one com
     return null
 }
 
-export const codingAgent = async (state) => {
+const runCodingAgent = async (state) => {
     const intentLlm = await getModel("intent")
     const llm = await getModel("coding")
-    const intentRes = await intentLlm.invoke(`
+    const intentRes = await invokeCodingStage(intentLlm, "groq", "intent classification", `
         You are an intent classifier.
 
         Return ONLY one of these values.
@@ -164,5 +165,17 @@ ${state.prompt}
         ...state,
         aiResponse: data,
         artifacts: []
+    }
+}
+
+export const codingAgent = async state => {
+    try {
+        return await runCodingAgent(state)
+    } catch (error) {
+        if (!(error instanceof CodingProviderError)) throw error
+        return {
+            aiResponse: "The Coding Agent\u2019s model provider is temporarily unavailable. Please try again shortly.",
+            artifacts: []
+        }
     }
 }
