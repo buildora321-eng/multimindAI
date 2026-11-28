@@ -2,12 +2,13 @@
 import "dotenv/config"
 import express from "express";
 import Proxy from "express-http-proxy";
-import cors from "cors";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 
 import { getCurrentUser } from "./controllers/user.controller.js";
 import protect from "./middleware/auth.middleware.js";
+import { frontendCors } from "./middleware/frontendCors.js";
+import { proxyError } from "./utils/proxyError.js";
 import { proxyWithHeader } from "./utils/proxyWithHeader.js";
 import { gatewaySecretHeader, normalizeClientIp, readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
 
@@ -20,15 +21,7 @@ if (trustProxyHops !== "0" && trustProxyHops !== "1") {
 }
 app.set("trust proxy", Number(trustProxyHops));
 
-app.use(cors({
-    origin: process.env.FRONTEND_URL,
-    credentials: true,
-    exposedHeaders: ["Retry-After"]
-}));
-// app.use(cors({
-//     origin: "http://localhost:5173",
-//     credentials: true
-// }));
+app.use(frontendCors(process.env.FRONTEND_URL));
 
 app.use(morgan("dev"));
 app.use(cookieParser());
@@ -42,6 +35,7 @@ app.use("/api/auth", (req, res, next) => {
     req.authClientIp = clientIp;
     next();
 }, Proxy(process.env.AUTH_SERVICE, {
+    proxyErrorHandler: proxyError,
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
         proxyReqOpts.headers["x-client-ip"] = srcReq.authClientIp;
         proxyReqOpts.headers[gatewaySecretHeader] = authGatewaySecret;
@@ -54,6 +48,7 @@ app.use("/api/auth", (req, res, next) => {
 app.use(
     "/generated",
     Proxy(process.env.AGENT_SERVICE, {
+        proxyErrorHandler: proxyError,
         proxyReqPathResolver: (req) => `/generated${req.url}`
     })
 );

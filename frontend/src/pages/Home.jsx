@@ -1,6 +1,7 @@
 import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../../utils/firebase'
 import api from '../../utils/axios'
+import { authErrorMessage } from '../features/authError'
 import { FcGoogle } from "react-icons/fc";
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -10,7 +11,7 @@ import Artifact from '../components/Artifact';
 import { setUserdata } from "../redux/userSlice";
 ;
 
-function Home() {
+function Home({ sessionError }) {
     const {userData}=useSelector(state=>state.user)
    const dispatch = useDispatch()
     const [mobilePanel, setMobilePanel] = useState(null)
@@ -47,7 +48,7 @@ function Home() {
             dispatch(setUserdata(data))
             setAuthError("")
         } catch (error) {
-            setAuthError(error.response?.data?.message || "Google sign-in failed. Please try again.")
+            setAuthError(authErrorMessage(error, "Google sign-in failed. Please try again."))
         }
     }
 
@@ -61,7 +62,7 @@ function Home() {
             const token = await data.user.getIdToken()
             await handleLogin(token)
         } catch (error) {
-            setAuthError(error.response?.data?.message || error.message || "Google sign-in failed. Please try again.")
+            setAuthError(authErrorMessage(error, "Google sign-in failed. Please try again."))
         } finally {
             authInFlight.current = false
             setAuthLoading(false)
@@ -89,17 +90,7 @@ function Home() {
                 dispatch(setUserdata(data))
             }
         } catch (error) {
-            if (error.response?.status === 429) {
-                const seconds = Number(error.response.data?.retryAfter ?? error.response.headers?.["retry-after"])
-                const wait = seconds > 60 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`
-                setAuthError(Number.isFinite(seconds) && seconds > 0
-                    ? `Too many ${authMode === "register" ? "registration" : "sign-in"} attempts. Try again in ${wait}.`
-                    : "Too many attempts. Wait a moment before trying again.")
-                return
-            }
-            const validationErrors = error.response?.data?.errors
-            const firstValidationError = validationErrors && Object.values(validationErrors)[0]
-            setAuthError(firstValidationError || error.response?.data?.message || "Unable to authenticate. Please try again.")
+            setAuthError(authErrorMessage(error, "Unable to authenticate. Please try again."))
         } finally {
             authInFlight.current = false
             setAuthLoading(false)
@@ -142,7 +133,7 @@ function Home() {
                             Show password
                         </label>
 
-                        {authError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">{authError}</p>}
+                        {(authError || (sessionError && !authLoading && !authSuccess)) && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">{authError || sessionError}</p>}
                         {authSuccess && <p role="status" className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{authSuccess}</p>}
 
                         <button disabled={authLoading} type="submit" className="mt-1 w-full rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-50">

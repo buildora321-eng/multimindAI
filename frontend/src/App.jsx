@@ -2,17 +2,24 @@ import React from 'react'
 import Home from './pages/Home'
 import { useEffect } from 'react'
 import getCurrentUser from './features/getCurrentUser'
+import { authErrorMessage } from './features/authError'
 import { useDispatch } from 'react-redux'
 import { setUserdata } from './redux/userSlice'
 function App() {
 
   const dispatch = useDispatch()
   const [authChecked, setAuthChecked] = React.useState(false)
+  const [sessionError, setSessionError] = React.useState("")
   useEffect(() => {
     const getUser = async () => {
-      const data = await getCurrentUser()
-      dispatch(setUserdata(data))
-      setAuthChecked(true)
+      try {
+        const data = await getCurrentUser()
+        dispatch(setUserdata(data))
+      } catch (error) {
+        setSessionError(authErrorMessage(error, "Couldn\u2019t check your session. You can try signing in again."))
+      } finally {
+        setAuthChecked(true)
+      }
     }
     getUser()
   }, [dispatch])
@@ -24,7 +31,7 @@ function App() {
 
   return (
     <>
-      <Home />
+      <Home sessionError={sessionError} />
     </>
   )
 }
