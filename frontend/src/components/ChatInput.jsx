@@ -338,8 +338,7 @@ function ChatInput() {
         { id: "pdf", icon: FileText, label: "PDF" },
         { id: "ppt", icon: Presentation, label: "PPT" },
         { id: "vision", icon: ImageIcon, label: "vision" },
-        { id: "search", icon: Search, label: "Search" },
-        { id: "buildora", icon: PanelsTopLeft, label: "Buildora" }
+        { id: "search", icon: Search, label: "Search" }
     ]
 
     return (
@@ -387,6 +386,17 @@ function ChatInput() {
                             </button>
                         )
                     })}
+
+                    <a
+                        href="https://buildora-mmix.onrender.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Buildora (opens in a new tab)"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-400 transition-all hover:bg-white/[0.07]"
+                    >
+                        <PanelsTopLeft size={14} className="text-slate-500" aria-hidden="true" />
+                        Buildora
+                    </a>
                 </div>
 
                 {attachments.length > 0 && (
