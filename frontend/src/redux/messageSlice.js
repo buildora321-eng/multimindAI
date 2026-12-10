@@ -47,6 +47,11 @@ const messageSlice = createSlice({
                 );
             }
         },
+        // Keeps messages up to and including the given one.
+        truncateAfter: (state, action) => {
+            const index = state.messages.findIndex(message => message._id === action.payload);
+            if (index !== -1) state.messages = state.messages.slice(0, index + 1);
+        },
         setArtifacts: (state, action) => {
             state.artifacts=action.payload
         },
@@ -55,6 +60,6 @@ const messageSlice = createSlice({
     }
 });
 
-export const { setMessages, addMessage, setArtifacts, setPendingConversation, finishTurn, updateMessage, removeMessage } =messageSlice.actions;
+export const { setMessages, addMessage, setArtifacts, setPendingConversation, finishTurn, updateMessage, removeMessage, truncateAfter } =messageSlice.actions;
 
 export default messageSlice.reducer;

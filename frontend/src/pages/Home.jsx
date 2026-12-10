@@ -45,6 +45,15 @@ function Home({ sessionError }) {
         }
     }, [mobilePanel])
 
+    // On small screens, "Preview" on a file card slides the artifact panel in.
+    useEffect(() => {
+        const openPanel = () => {
+            if (!window.matchMedia("(min-width: 64rem)").matches) setMobilePanel("artifacts")
+        }
+        window.addEventListener("multimindAI-open-artifact", openPanel)
+        return () => window.removeEventListener("multimindAI-open-artifact", openPanel)
+    }, [])
+
     const [authMode, setAuthMode] = useState("login")
     const [authForm, setAuthForm] = useState({ name: "", email: "", password: "", confirmPassword: "" })
     const [showPassword, setShowPassword] = useState(false)

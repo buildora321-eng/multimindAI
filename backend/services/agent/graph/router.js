@@ -48,11 +48,15 @@ architecture,
 API design.
 
 pdf:
-Questions about generate PDFs
-or document context.
+Create a PDF, report or document file,
+including one based on earlier content
+(e.g. "turn the previous slides into a PDF").
+
 ppt:
-Questions about generate ppts
-or ppt context.
+Create a presentation, slides, slide deck or PPT/PPTX file,
+including one based on earlier content
+(e.g. "make a ppt according to the previous pdf").
+The file type the user asks to CREATE decides between pdf and ppt.
 
 vision:
  Generate image,
@@ -74,10 +78,11 @@ ${state.prompt}
     const response = await llm.invoke(prompt);
 
 
+    // Accept answers like "ppt." or "Agent: pdf"; anything unrecognised goes to chat.
+    const answer = String(response.content ?? "").toLowerCase()
+    const agent = ["coding", "search", "vision", "pdf", "ppt", "chat"].find(name => new RegExp(`\\b${name}\\b`).test(answer)) || "chat"
     return {
         ...state,
-        agent: response.content
-            .trim()
-            .toLowerCase()
+        agent
     };
 };

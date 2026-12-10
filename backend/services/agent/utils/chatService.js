@@ -15,6 +15,16 @@ export async function saveChatMessage(message, config) {
     return result;
 }
 
+export async function editChatMessage(conversationId, messageId, content, config) {
+    return axios.patch(`${baseUrl()}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+        { content }, { ...config, ...options(), maxRedirects: 0 });
+}
+
+export async function deleteChatMessagesAfter(conversationId, messageId, config) {
+    return axios.delete(`${baseUrl()}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/after`,
+        { ...config, ...options(), maxRedirects: 0 });
+}
+
 export async function readChatMessages(conversationId, config) {
     const signal = AbortSignal.timeout(90_000);
     for (let attempt = 0; ; attempt++) {

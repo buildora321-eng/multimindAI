@@ -228,6 +228,8 @@ function ChatInput() {
     const handleSendMessage = async () => {
         const draft = value.trim()
         if ((!draft && attachments.length === 0) || sending.current || isReading || isListening) return
+        // An edited message is being answered again; wait for that reply first.
+        if (store.getState().message.pendingConversationId) return
 
         const screenshot = attachments.find(file => file.image)?.image
         const textFiles = attachments.filter(file => !file.image)

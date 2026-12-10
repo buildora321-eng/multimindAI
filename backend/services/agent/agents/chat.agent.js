@@ -2,6 +2,7 @@ import { AIMessage, SystemMessage, HumanMessage } from "@langchain/core/messages
 import { getModel } from "../config/llmModels.js"
 import { getMessages } from "../utils/getMessages.js"
 import { chatUnavailable } from "../utils/chatService.js"
+import { withDocumentOutlines } from "../utils/conversationContext.js"
 
 export const chatAgent = async (state) => {
 
@@ -55,7 +56,7 @@ history.forEach(msg => {
         messages.push(new HumanMessage(msg.content))
     }
     if (msg.role == "assistant") {
-        messages.push(new AIMessage(msg.content))
+        messages.push(new AIMessage(withDocumentOutlines(msg)))
     }
 });
 

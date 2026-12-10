@@ -1,5 +1,5 @@
 
-import { chatUnavailable, saveChatMessage } from "../utils/chatService.js";
+import { chatUnavailable, deleteChatMessagesAfter, editChatMessage, saveChatMessage } from "../utils/chatService.js";
 import { graph } from "../graph/graph.js";
 import { getClockAnswer } from "../utils/getClockAnswer.js";
 
@@ -22,7 +22,7 @@ const isScreenshot = value => {
 
 export const agent = async (req, res) => {
     try {
-        const { prompt, conversationId, agent, screenshot } = req.body;
+        const { prompt, conversationId, agent, screenshot, editMessageId } = req.body;
         if (screenshot !== undefined && !isScreenshot(screenshot)) {
             return res.status(400).json({ message: "Attach a PNG, JPEG, or WebP image up to 4 MiB." });
         }
@@ -31,13 +31,26 @@ export const agent = async (req, res) => {
         if (!userId) return res.sendStatus(401);
         const chatOptions = { headers: { "x-user-id": userId } };
 
-        // Save user message
-        const { data: userMessage } = await saveChatMessage({
-            conversationId,
-            role: "user",
-            content: prompt,
-            ...(screenshot ? { images: [screenshot] } : {})
-        }, chatOptions);
+        let userMessage;
+        if (editMessageId !== undefined) {
+            // Editing an earlier question: update it, drop everything after it,
+            // and answer it again with only the conversation before it as history.
+            if (typeof editMessageId !== "string" || !/^[a-f0-9]{24}$/i.test(editMessageId) ||
+                typeof prompt !== "string" || !prompt.trim()) {
+                return res.status(400).json({ message: "Enter the edited message." });
+            }
+            await editChatMessage(conversationId, editMessageId, prompt, chatOptions);
+            await deleteChatMessagesAfter(conversationId, editMessageId, chatOptions);
+            userMessage = { _id: editMessageId };
+        } else {
+            // Save user message
+            ({ data: userMessage } = await saveChatMessage({
+                conversationId,
+                role: "user",
+                content: prompt,
+                ...(screenshot ? { images: [screenshot] } : {})
+            }, chatOptions));
+        }
 
         const clockAnswer = !screenshot && (!agent || ["auto", "chat", "search"].includes(agent))
             ? getClockAnswer(prompt)

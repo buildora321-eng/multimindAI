@@ -109,7 +109,8 @@ export const saveMessage = async (req, res) => {
                     ...artifact,
 
                     // Remove top-level Base64 content.
-                    content: undefined
+                    content: undefined,
+                    outline: typeof artifact.outline === "string" ? artifact.outline.slice(0, 20000) : undefined
                 };
 
                 if (Array.isArray(artifact.files)) {
@@ -197,6 +198,25 @@ export const deleteMessage = async (req, res) => {
     return res.sendStatus(204);
 };
 
+// Removes every message after the given one, so an edited question can be
+// answered again from that point.
+export const deleteMessagesAfter = async (req, res) => {
+    const { conversationId, messageId } = req.params;
+    if (!await conversationExists(req, conversationId) || !isObjectIdOrHexString(messageId)) {
+        return res.sendStatus(404);
+    }
+    const message = await Message.findOne({ _id: messageId, conversationId }).select("createdAt").lean();
+    if (!message) return res.sendStatus(404);
+    const { deletedCount } = await Message.deleteMany({
+        conversationId,
+        $or: [
+            { createdAt: { $gt: message.createdAt } },
+            { createdAt: message.createdAt, _id: { $gt: message._id } }
+        ]
+    });
+    return res.json({ deleted: deletedCount });
+};
+
 export const deleteConversation = async (req, res) => {
     const { conversationId } = req.params;
     const userId = req.headers["x-user-id"];
@@ -223,7 +243,7 @@ export const getMessage = async (req, res) => {
             const messages = await Message.find({
                 conversationId,
                 _id: { $ne: beforeMessage }
-            }).select("role content").sort({ createdAt: -1, _id: -1 }).limit(20).lean();
+            }).select("role content artifacts.type artifacts.title artifacts.outline").sort({ createdAt: -1, _id: -1 }).limit(20).lean();
             return res.status(200).json(messages.reverse());
         }
 

@@ -41,6 +41,13 @@ const artifactsSchema = new mongoose.Schema({
     url: {
         type: String
     },
+    // Plain-text summary of a generated PDF or slide deck, so later turns
+    // (e.g. "make slides from that PDF") can use what the document says.
+    outline: {
+        type: String,
+        maxlength: 20000,
+        default: undefined
+    },
     files: {
         type: [fileSchema],
         default: []
