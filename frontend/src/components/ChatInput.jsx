@@ -28,6 +28,7 @@ import {
     setPendingConversation
 } from '../redux/messageSlice'
 import { updateConversation } from '../features/updateConversation'
+import { openBuildora } from '../features/openBuildora'
 import {
     setConvTitle,
     addConversation,
@@ -171,6 +172,7 @@ function ChatInput() {
     const { selectedConversation } = useSelector(
         state => state.conversation
     )
+    const isSignedIn = useSelector(state => Boolean(state.user.userData))
 
     const store = useStore()
     const dispatch = useDispatch()
@@ -387,16 +389,15 @@ function ChatInput() {
                         )
                     })}
 
-                    <a
-                        href="https://buildora-mmix.onrender.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    <button
+                        type="button"
+                        onClick={() => openBuildora(isSignedIn)}
                         aria-label="Buildora (opens in a new tab)"
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-400 transition-all hover:bg-white/[0.07]"
                     >
                         <PanelsTopLeft size={14} className="text-slate-500" aria-hidden="true" />
                         Buildora
-                    </a>
+                    </button>
                 </div>
 
                 {attachments.length > 0 && (

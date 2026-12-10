@@ -15,7 +15,7 @@ app.get("/",(req,res)=>{
     res.json({message:"hey buddy i'm auth"})
 })
 app.use(express.json())
-app.use(["/register", "/login", "/me"], requireReady(ready))
+app.use(["/register", "/login", "/me", "/sso"], requireReady(ready))
 app.use("/",router)
 
 

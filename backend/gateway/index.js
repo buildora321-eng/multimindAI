@@ -16,6 +16,7 @@ import { proxyWithHeader } from "./utils/proxyWithHeader.js";
 import { createAuthProxy } from "./utils/authProxy.js";
 import { readGatewaySecret } from "../shared/auth/middleware/gatewayAuth.js";
 import { getSessionId } from "../shared/auth/session.js";
+import { createKeepWarm, keepWarmTargets } from "./utils/keepWarm.js";
 
 const port = process.env.PORT;
 const app = express();
@@ -35,6 +36,19 @@ registerHealth(app, () => redis.status === "ready");
 const authService = serviceUrl("AUTH_SERVICE");
 const chatService = serviceUrl("CHAT_SERVICE");
 const agentService = serviceUrl("AGENT_SERVICE");
+const buildoraUrl = process.env.BUILDORA_URL ? serviceUrl("BUILDORA_URL") : null;
+
+const keepWarm = createKeepWarm({
+    targets: keepWarmTargets({ authService, chatService, agentService, buildoraUrl })
+});
+app.use(keepWarm.trackActivity);
+
+// The frontend calls this as soon as the page opens, so every backend service
+// starts waking in parallel instead of one after another as features are used.
+app.get("/api/wake", (_req, res) => {
+    keepWarm.wake();
+    return res.set("Cache-Control", "no-store").status(202).json({ status: "waking" });
+});
 
 app.use("/api/auth", createAuthProxy({
     authService,
@@ -79,4 +93,7 @@ app.get("/", (req, res) => {
 
 app.listen(port, () => {
     console.log(`gateway started at ${port}`);
+    // The gateway only starts because someone is visiting, so wake the rest now.
+    keepWarm.wake();
+    keepWarm.start();
 });

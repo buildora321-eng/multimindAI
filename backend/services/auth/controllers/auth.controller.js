@@ -2,6 +2,7 @@ import { getAuth } from "firebase-admin/auth"
 import { randomUUID } from "node:crypto"
 import { app } from "../config/firebase.js"
 import User from "../models/user.model.js"
+import { BUILDORA_SSO_TTL_SECONDS, readBuildoraSsoSecret, signBuildoraToken } from "../utils/buildoraSso.js"
 import {
     comparePassword,
     createSession,
@@ -135,6 +136,27 @@ export const getAuthenticatedUser = async (req, res) => {
     } catch (error) {
         console.error("Get authenticated user error:", error.message)
         return res.status(500).json({ message: "Unable to load your account right now." })
+    }
+}
+
+export const createBuildoraToken = async (req, res) => {
+    res.set("Cache-Control", "no-store")
+    try {
+        const secret = readBuildoraSsoSecret()
+        if (!secret) {
+            return res.status(503).json({ message: "Buildora sign-in is not configured." })
+        }
+        const user = await User.findById(req.authSession.userId)
+        if (!user) return res.status(401).json({ message: "Your account is no longer available." })
+        if (!user.email) return res.status(400).json({ message: "Your account needs an email address to use Buildora." })
+
+        return res.status(200).json({
+            token: signBuildoraToken(user, secret),
+            expiresIn: BUILDORA_SSO_TTL_SECONDS
+        })
+    } catch (error) {
+        console.error("Buildora token error:", error.message)
+        return res.status(500).json({ message: "Unable to open Buildora right now." })
     }
 }
 
