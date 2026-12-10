@@ -30,8 +30,12 @@ export async function openBuildora(isSignedIn) {
     try {
         const { data } = await api.post("/api/auth/sso/buildora")
         tab.location.replace(`${BUILDORA_URL}/sso#token=${encodeURIComponent(data.token)}`)
-    } catch {
-        // Fall back to Buildora's own sign-in page rather than leaving a blank tab.
-        tab.location.replace(BUILDORA_URL)
+    } catch (err) {
+        // Fall back to Buildora's own sign-in page, and tell the person why
+        // they were not signed in automatically.
+        const status = err?.response?.status
+        const reason = err?.response?.data?.message
+            || (status ? `MultimindAI could not sign you in (error ${status}).` : "MultimindAI could not be reached.")
+        tab.location.replace(`${BUILDORA_URL}/sso#error=${encodeURIComponent(reason)}`)
     }
 }
