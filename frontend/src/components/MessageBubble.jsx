@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { X, ExternalLink, Copy, Check, Download } from 'lucide-react'
@@ -6,6 +7,44 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { LogoMark } from './Logo'
 
+
+// Rendered into <body> so no scrolling, clipped or animated ancestor can trap
+// the full-screen overlay inside the chat message.
+function ImageLightbox({ src, onClose, onDownload }) {
+    useEffect(() => {
+        const closeOnEscape = event => { if (event.key === "Escape") onClose() }
+        const previousOverflow = document.body.style.overflow
+        document.body.style.overflow = "hidden"
+        window.addEventListener("keydown", closeOnEscape)
+        return () => {
+            document.body.style.overflow = previousOverflow
+            window.removeEventListener("keydown", closeOnEscape)
+        }
+    }, [onClose])
+
+    return createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Image preview"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-8 animate-rise"
+            onClick={onClose}>
+            <button type="button" aria-label="Close image preview" autoFocus
+                className="absolute right-4 top-4 rounded-full bg-white/10 p-2.5 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                onClick={onClose}>
+                <X size={20} />
+            </button>
+
+            <div className="flex max-h-full flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
+                <img src={src} alt="Full-size preview"
+                    className="max-h-[calc(100dvh-8rem)] max-w-[min(92vw,1400px)] rounded-2xl object-contain shadow-2xl ring-1 ring-white/10" />
+                <button type="button" onClick={() => onDownload(src)}
+                    className="flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-lg transition hover:bg-slate-100">
+                    <Download size={16} />
+                    Download image
+                </button>
+            </div>
+        </div>,
+        document.body
+    )
+}
 
 function MessageBubble({ role, content, images = [] }) {
     const isUser = role === "user"
@@ -217,45 +256,9 @@ function MessageBubble({ role, content, images = [] }) {
                 </Markdown>
             </div>
 
-            {
-                lightBox && (
-                    <div
-                        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6"
-                        onClick={() => setLightBox(null)}
-                    >
-                        <button
-                            type="button"
-                            aria-label="Close image preview"
-                            className="absolute top-5 right-5 text-white/80 hover:text-white bg-white/10 rounded-full p-2"
-                            onClick={() => setLightBox(null)}
-                        >
-                            <X />
-                        </button>
-
-                        <div className="flex flex-col items-center gap-3">
-                            <img
-                                src={lightBox}
-                                alt="Full-size preview"
-                                className="max-w-[90vw] max-h-[85vh] rounded-2xl border border-white/10 shadow-2xl object-contain"
-                                onClick={(e) => e.stopPropagation()}
-                            />
-
-                            {/* ADDED: Download button in the full-size preview */}
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.stopPropagation()
-                                    downloadImage(lightBox)
-                                }}
-                                className="flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 text-white hover:bg-white/20"
-                            >
-                                <Download size={16} />
-                                Download Image
-                            </button>
-                        </div>
-                    </div>
-                )
-            }
+            {lightBox && (
+                <ImageLightbox src={lightBox} onClose={() => setLightBox(null)} onDownload={downloadImage} />
+            )}
         </div>
     )
 }
