@@ -10,7 +10,9 @@ import {
     FolderOpen,
     X,
     Mic,
-    Send,
+    ArrowUp,
+    ArrowUpRight,
+    LoaderCircle,
     Zap,
     MessageSquare,
     Code2,
@@ -69,6 +71,23 @@ function ChatInput() {
         const speech = recognition.current
         recognition.current = null
         speech?.abort()
+    }, [])
+
+    // Suggestion cards on the empty chat screen fill the composer.
+    useEffect(() => {
+        const applySuggestion = event => {
+            const detail = typeof event.detail === "string" ? { text: event.detail } : event.detail
+            if (!detail?.text) return
+            setValue(detail.text)
+            if (detail.agent) setSelectedAgent(detail.agent)
+            requestAnimationFrame(() => {
+                const box = textarea.current
+                box?.focus()
+                box?.setSelectionRange(detail.text.length, detail.text.length)
+            })
+        }
+        window.addEventListener("multimindAI-suggestion", applySuggestion)
+        return () => window.removeEventListener("multimindAI-suggestion", applySuggestion)
     }, [])
 
     const addAttachments = async event => {
@@ -335,19 +354,21 @@ function ChatInput() {
 
     const agents = [
         { id: "auto", icon: Zap, label: "Auto" },
-        { id: "chat", icon: MessageSquare, label: "chat" },
+        { id: "chat", icon: MessageSquare, label: "chat", name: "Chat" },
         { id: "coding", icon: Code2, label: "Coding" },
         { id: "pdf", icon: FileText, label: "PDF" },
         { id: "ppt", icon: Presentation, label: "PPT" },
-        { id: "vision", icon: ImageIcon, label: "vision" },
+        { id: "vision", icon: ImageIcon, label: "vision", name: "Vision" },
         { id: "search", icon: Search, label: "Search" }
     ]
 
-    return (
-        <div className='w-full shrink-0 px-2 sm:px-3 md:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-4 border-t border-white/[0.06] bg-[#0d0f14]'>
-            <div className='flex flex-col gap-2 bg-white/[0.03] border border-white/[0.07] rounded-2xl px-4 pt-3.5 pb-3'>
+    const canSend = (value.trim() || attachments.length > 0) && !isSending && !isListening && !isReading
+    const toolButton = "flex h-9 w-9 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40"
 
-                <div className='flex gap-2 overflow-x-auto pb-1 md:flex-wrap'>
+    return (
+        <div className='w-full shrink-0 px-2 sm:px-4 md:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-5'>
+            <div className='mx-auto max-w-3xl'>
+                <div className='mb-2.5 flex gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap md:justify-center'>
                     {agents.map((agent) => {
                         const isActive = selectedAgent === agent.label
                         const Icon = agent.icon
@@ -358,33 +379,13 @@ function ChatInput() {
                                 aria-pressed={isActive}
                                 key={agent.id}
                                 onClick={() => setSelectedAgent(agent.label)}
-                                className={`
-                                    flex-shrink-0
-                                    cursor-pointer
-                                    inline-flex
-                                    items-center
-                                    gap-1.5
-                                    px-3
-                                    py-2
-                                    rounded-full
-                                    text-xs
-                                    font-medium
-                                    border
-                                    transition-all
+                                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150
                                     ${isActive
-                                        ? "bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-transparent shadow-[0_1px_8px_rgba(99,102,241,.35)]"
-                                        : "bg-white/[0.03] text-slate-400 border-white/[0.06] hover:bg-white/[0.07]"}
-                                `}
+                                        ? "brand-gradient border-transparent text-white shadow-[0_4px_14px_-4px_rgba(99,102,241,0.6)]"
+                                        : "border-ink/[0.08] bg-raised/70 text-ink-soft backdrop-blur hover:border-indigo-500/30 hover:text-ink"}`}
                             >
-                                <Icon
-                                    size={14}
-                                    className={
-                                        isActive
-                                            ? "text-white"
-                                            : "text-slate-500"
-                                    }
-                                />
-                                {agent.label}
+                                <Icon size={13} aria-hidden="true" className={isActive ? "text-white" : "text-ink-faint"} />
+                                {agent.name || agent.label}
                             </button>
                         )
                     })}
@@ -393,101 +394,112 @@ function ChatInput() {
                         type="button"
                         onClick={() => openBuildora(isSignedIn)}
                         aria-label="Buildora (opens in a new tab)"
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-400 transition-all hover:bg-white/[0.07]"
+                        title="Open Buildora, the AI website builder"
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/[0.07] px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-indigo-500/15"
                     >
-                        <PanelsTopLeft size={14} className="text-slate-500" aria-hidden="true" />
+                        <PanelsTopLeft size={13} aria-hidden="true" />
                         Buildora
+                        <ArrowUpRight size={12} aria-hidden="true" className="opacity-70" />
                     </button>
                 </div>
 
-                {attachments.length > 0 && (
-                    <ul aria-label="Attachments" className="flex gap-2 overflow-x-auto py-1">
-                        {attachments.map(file => (
-                            <li key={file.path} className="flex shrink-0 items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-xs">
-                                <span className="max-w-40 truncate" title={file.path}>{file.path}</span>
-                                <button type="button" aria-label={`Remove ${file.path}`} disabled={isReading || isSending}
-                                    onClick={() => setAttachments(current => current.filter(item => item.path !== file.path))}
-                                    className="rounded p-1 text-slate-300"><X size={13} /></button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                {sendError && <p role="alert" className="text-xs text-red-300">{sendError}</p>}
-                {isReading && <p role="status" className="text-xs text-slate-300">Reading attachments…</p>}
-                {attachmentNotice && <p role="status" className="text-xs text-amber-300">{attachmentNotice}</p>}
-                {voiceError && <p role="status" className="text-xs text-amber-300">{voiceError}</p>}
-                {isListening && <p role="status" className="text-xs text-indigo-300">Listening… Tap the microphone to stop.</p>}
-                <textarea
-                    ref={textarea}
-                    aria-label="Chat message"
-                    placeholder="Ask Anything..."
-                    onChange={(e) => setValue(e.target.value)}
-                    value={value}
-                    onKeyDown={(e) => {
-                        if (
-                            e.key === 'Enter' &&
-                            !e.shiftKey &&
-                            !e.nativeEvent.isComposing &&
-                            !isSending
-                        ) {
-                            e.preventDefault()
-                            handleSendMessage()
-                        }
-                    }}
-                    className="w-full bg-transparent outline-none resize-none text-base sm:text-sm text-slate-200 placeholder:text-slate-600 leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    rows={2}
-                />
-
-                <div className='flex items-center justify-between'>
-                    <div className='flex items-center gap-1'>
-                        <input ref={fileInput} type="file" multiple hidden onChange={addAttachments} />
-                        <input ref={folderInput} type="file" multiple webkitdirectory="" hidden onChange={addAttachments} />
-                        <button
-                            type="button"
-                            aria-label="Attach files"
-                            title="Attach files"
-                            onClick={() => fileInput.current?.click()}
-                            disabled={isReading || isSending}
-                            className='flex items-center justify-center w-10 h-10 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-150 bg-transparent cursor-pointer'
-                        >
-                            <Paperclip size={16} />
-                        </button>
-
-                        <button type="button" aria-label="Attach folder" title="Attach folder"
-                            onClick={() => {
-                                if (!("webkitdirectory" in folderInput.current)) {
-                                    setAttachmentNotice("Folder selection is unavailable in this browser. Attach files individually.")
-                                    return
-                                }
-                                folderInput.current.click()
-                            }}
-                            disabled={isReading || isSending}
-                            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 disabled:opacity-40">
-                            <FolderOpen size={17} />
-                        </button>
-                        <button type="button" aria-label={isListening ? "Stop dictation" : "Start dictation"}
-                            title={isListening ? "Stop dictation" : "Start dictation"}
-                            aria-pressed={isListening}
-                            onClick={toggleDictation} disabled={isSending}
-                            className={`flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/5 ${isListening ? "bg-indigo-500/20 text-indigo-300" : "text-slate-400"}`}>
-                            <Mic size={17} />
-                        </button>
+                <div className='rounded-[22px] border border-ink/10 bg-raised shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_-12px_rgba(15,23,42,0.18)] transition focus-within:border-indigo-500/50 focus-within:ring-4 focus-within:ring-indigo-500/10 dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.6)]'>
+                    {attachments.length > 0 && (
+                        <ul aria-label="Attachments" className="flex gap-2 overflow-x-auto no-scrollbar px-3 pt-3">
+                            {attachments.map(file => (
+                                <li key={file.path} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-ink/[0.08] bg-ink/[0.03] py-1 pl-2.5 pr-1 text-xs text-ink-soft">
+                                    <Paperclip size={12} aria-hidden="true" className="text-ink-faint" />
+                                    <span className="max-w-40 truncate" title={file.path}>{file.path}</span>
+                                    <button type="button" aria-label={`Remove ${file.path}`} disabled={isReading || isSending}
+                                        onClick={() => setAttachments(current => current.filter(item => item.path !== file.path))}
+                                        className="rounded p-1 text-ink-faint hover:bg-ink/5 hover:text-ink"><X size={13} /></button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <div className="space-y-1 px-4 empty:hidden [&:not(:empty)]:pt-3">
+                        {sendError && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{sendError}</p>}
+                        {isReading && <p role="status" className="text-xs text-ink-soft">Reading attachments…</p>}
+                        {attachmentNotice && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{attachmentNotice}</p>}
+                        {voiceError && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{voiceError}</p>}
+                        {isListening && <p role="status" className="flex items-center gap-2 text-xs text-accent"><span className="h-2 w-2 rounded-full bg-red-500 motion-safe:animate-pulse" />Listening… Tap the microphone to stop.</p>}
                     </div>
+                    <textarea
+                        ref={textarea}
+                        aria-label="Chat message"
+                        placeholder={selectedAgent === "Auto" ? "Ask anything…" : `Message the ${(agents.find(agent => agent.label === selectedAgent)?.name || selectedAgent)} agent…`}
+                        onChange={(e) => setValue(e.target.value)}
+                        value={value}
+                        onKeyDown={(e) => {
+                            if (
+                                e.key === 'Enter' &&
+                                !e.shiftKey &&
+                                !e.nativeEvent.isComposing &&
+                                !isSending
+                            ) {
+                                e.preventDefault()
+                                handleSendMessage()
+                            }
+                        }}
+                        className="block w-full max-h-52 resize-none bg-transparent px-4 pt-3.5 pb-1 text-base sm:text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink-faint no-scrollbar [field-sizing:content] min-h-[3.25rem]"
+                        rows={2}
+                    />
 
-                    <button
-                        type="button"
-                        aria-label="Send message"
-                        disabled={(!value.trim() && !attachments.length) || isSending || isListening || isReading}
-                        onClick={handleSendMessage}
-                        className={`flex items-center justify-center w-10 h-10 rounded-lg border-none cursor-pointer transition-all duration-150 ${
-                                (value.trim() || attachments.length > 0) && !isSending && !isListening && !isReading
-                                ? "bg-linear-to-br from-indigo-500 to-violet-700 hover:opacity-90 text-white"
-                                : "bg-white/[0.05] text-slate-600 cursor-not-allowed"
-                        }`}
-                    >
-                        <Send size={15} />
-                    </button>
+                    <div className='flex items-center justify-between px-2.5 pb-2.5'>
+                        <div className='flex items-center gap-0.5'>
+                            <input ref={fileInput} type="file" multiple hidden onChange={addAttachments} />
+                            <input ref={folderInput} type="file" multiple webkitdirectory="" hidden onChange={addAttachments} />
+                            <button
+                                type="button"
+                                aria-label="Attach files"
+                                title="Attach files"
+                                onClick={() => fileInput.current?.click()}
+                                disabled={isReading || isSending}
+                                className={toolButton}
+                            >
+                                <Paperclip size={17} />
+                            </button>
+
+                            <button type="button" aria-label="Attach folder" title="Attach folder"
+                                onClick={() => {
+                                    if (!("webkitdirectory" in folderInput.current)) {
+                                        setAttachmentNotice("Folder selection is unavailable in this browser. Attach files individually.")
+                                        return
+                                    }
+                                    folderInput.current.click()
+                                }}
+                                disabled={isReading || isSending}
+                                className={toolButton}>
+                                <FolderOpen size={17} />
+                            </button>
+                            <button type="button" aria-label={isListening ? "Stop dictation" : "Start dictation"}
+                                title={isListening ? "Stop dictation" : "Start dictation"}
+                                aria-pressed={isListening}
+                                onClick={toggleDictation} disabled={isSending}
+                                className={isListening ? "flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/10 text-red-500" : toolButton}>
+                                <Mic size={17} />
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <span className="hidden text-[11px] text-ink-faint sm:block">
+                                <kbd className="font-sans font-medium">Enter</kbd> to send · <kbd className="font-sans font-medium">Shift + Enter</kbd> for a new line
+                            </span>
+                            <button
+                                type="button"
+                                aria-label="Send message"
+                                disabled={!canSend}
+                                onClick={handleSendMessage}
+                                className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-150 ${canSend
+                                    ? "brand-gradient text-white shadow-[0_4px_14px_-4px_rgba(99,102,241,0.7)] hover:brightness-110 active:scale-95"
+                                    : "cursor-not-allowed bg-ink/[0.06] text-ink-faint"}`}
+                            >
+                                {isSending ? <LoaderCircle size={16} className="motion-safe:animate-spin" /> : <ArrowUp size={17} strokeWidth={2.4} />}
+                            </button>
+                        </div>
+                    </div>
                 </div>
+                <p className="mt-2 text-center text-[11px] text-ink-faint">MultimindAI can make mistakes. Check important information.</p>
             </div>
         </div>
     )

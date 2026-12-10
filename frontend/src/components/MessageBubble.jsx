@@ -1,9 +1,10 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { X, FileX2, ExternalLink, Copy, Check, Download } from 'lucide-react'
+import { X, ExternalLink, Copy, Check, Download } from 'lucide-react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { LogoMark } from './Logo'
 
 
 function MessageBubble({ role, content, images = [] }) {
@@ -57,18 +58,16 @@ function MessageBubble({ role, content, images = [] }) {
 
 
     return (
-        <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-            <div className={`w-fit min-w-0 max-w-full md:max-w-[82%] lg:max-w-[72%] [overflow-wrap:anywhere]
-                px-4 py-2.5 rounded-2xl
-                break-words overflow-hidden
-                leading-relaxed
+        <div className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}>
+            {!isUser && <LogoMark size={28} className="mt-0.5" />}
+            <div className={`min-w-0 [overflow-wrap:anywhere] break-words overflow-hidden text-[15px] leading-7
                 ${isUser
-                    ? "bg-gradient-to-br from-indigo-500 to-violet-700 text-white rounded-tr-sm"
-                    : "text-slate-200 rounded-tl-sm"
+                    ? "brand-gradient w-fit max-w-[85%] md:max-w-[75%] rounded-2xl rounded-br-md px-4 py-2.5 text-white shadow-[0_6px_18px_-8px_rgba(99,102,241,0.6)] [&_p:last-child]:mb-0"
+                    : "flex-1 pt-0.5 text-ink [&>*:first-child]:mt-0"
                 }`}>
 
                 {safeImages.length > 0 && (
-                    <div className="flex flex-wrap gap-3 mt-4">
+                    <div className="flex flex-wrap gap-2 mb-2">
                         {safeImages.map((img, i) => (
                             <img
                                 key={i}
@@ -77,7 +76,7 @@ function MessageBubble({ role, content, images = [] }) {
                                 onClick={() => setLightBox(img)}
                                 loading="lazy"
                                 onError={(e) => e.currentTarget.remove()}
-                                className="w-40 h-28 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition"
+                                className="w-44 h-32 rounded-xl object-cover border border-ink/10 cursor-zoom-in shadow-sm transition hover:opacity-90"
                             />
                         ))}
                     </div>
@@ -87,38 +86,38 @@ function MessageBubble({ role, content, images = [] }) {
                     remarkPlugins={[[remarkGfm]]}
                     components={{
                         h1: ({ children }) => (
-                            <h1 className='text-2xl font-bold mt-5 mb-3'>{children}</h1>
+                            <h1 className='text-2xl font-semibold tracking-tight mt-6 mb-3'>{children}</h1>
                         ),
                         h2: ({ children }) => (
-                            <h2 className='text-xl font-semibold mt-4 mb-2'>{children}</h2>
+                            <h2 className='text-xl font-semibold tracking-tight mt-5 mb-2'>{children}</h2>
                         ),
                         h3: ({ children }) => (
-                            <h3 className='text-lg font-semibold mt-3 mb-2'>{children}</h3>
+                            <h3 className='text-base font-semibold mt-4 mb-2'>{children}</h3>
                         ),
                         p: ({ children }) => (
                             <p className='mb-3 whitespace-pre-wrap break-words'>{children}</p>
                         ),
                         ul: ({ children }) => (
-                            <ul className='list-disc pl-5 space-y-1 my-2'>{children}</ul>
+                            <ul className='list-disc pl-5 space-y-1 my-3 marker:text-indigo-500'>{children}</ul>
                         ),
                         ol: ({ children }) => (
-                            <ol className='list-decimal pl-5 space-y-1 my-2'>{children}</ol>
+                            <ol className='list-decimal pl-5 space-y-1 my-3 marker:text-indigo-500 marker:font-medium'>{children}</ol>
                         ),
                         table: ({ children }) => (
-                            <div className='overflow-x-auto my-4'>
-                                <table className='min-w-full border border-white/10'>
+                            <div className='overflow-x-auto my-4 rounded-xl border border-ink/10'>
+                                <table className='min-w-full text-sm'>
                                     {children}
                                 </table>
                             </div>
                         ),
 
                         th: ({ children }) => (
-                            <th className='border border-white/10 bg-white/5 px-3 py-2 text-left'>
+                            <th className='border-b border-ink/10 bg-ink/[0.04] px-3 py-2 text-left font-semibold'>
                                 {children}
                             </th>
                         ),
                         td: ({ children }) => (
-                            <td className='border border-white/10 px-3 py-2'>
+                            <td className='border-t border-ink/[0.06] px-3 py-2'>
                                 {children}
                             </td>
                         ),
@@ -126,10 +125,10 @@ function MessageBubble({ role, content, images = [] }) {
                             <a href={href}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-indigo-400 underline inline-flex items-center gap-1"
+                                className={`${isUser ? "text-white" : "text-accent"} font-medium underline decoration-current/30 underline-offset-2 hover:decoration-current inline-flex items-center gap-1`}
                             >
                                 {children}
-                                <ExternalLink size={14} />
+                                <ExternalLink size={13} />
                             </a>
                         ),
                         code: ({ className, children }) => {
@@ -138,7 +137,7 @@ function MessageBubble({ role, content, images = [] }) {
 
                             if (!className) {
                                 return (
-                                    <code className='px-1.5 py-0.5 rounded bg-white/10 text-indigo-300'>
+                                    <code className={`px-1.5 py-0.5 rounded-md font-mono text-[0.85em] ${isUser ? "bg-white/20 text-white" : "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"}`}>
                                         {value}
                                     </code>
                                 )
@@ -147,12 +146,13 @@ function MessageBubble({ role, content, images = [] }) {
                             const language = className?.replace("language-", "")
 
                             return (
-                                <div className='my-4 overflow-hidden rounded-xl border border-white/10 bg-[#111318]'>
-                                    <div className='flex items-center justify-between bg-[#1b1d24] border-b border-white/10 px-4 py-2'>
-                                        <span className='uppercase text-xs text-slate-400'>
+                                <div className='my-4 overflow-hidden rounded-xl border border-ink/10 bg-[#0d1117] shadow-sm'>
+                                    <div className='flex items-center justify-between bg-[#161b22] border-b border-white/[0.08] px-4 py-2'>
+                                        <span className='flex items-center gap-2 font-mono text-[11px] lowercase tracking-wide text-slate-400'>
+                                            <span aria-hidden="true" className="flex gap-1"><span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" /></span>
                                             {language}
                                         </span>
-                                        <button className='flex items-center gap-1 text-xs' onClick={() => copyCode(value)}>
+                                        <button type="button" className='flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-400 transition-colors hover:bg-white/10 hover:text-white' onClick={() => copyCode(value)}>
                                             {
                                                 copiedCode == value ?
                                                     <>
@@ -174,6 +174,7 @@ function MessageBubble({ role, content, images = [] }) {
                                             padding: "16px",
                                             background: "#0d1117",
                                             fontSize: "13px",
+                                            fontFamily: "var(--font-mono)",
                                         }}
                                     >
                                         {value}
@@ -195,14 +196,14 @@ function MessageBubble({ role, content, images = [] }) {
                                         onClick={() => setLightBox(src)}
                                         loading="lazy"
                                         onError={(e) => e.currentTarget.remove()}
-                                        className="w-40 h-28 rounded-xl object-cover border border-white/10 cursor-zoom-in hover:opacity-90 transition"
+                                        className="w-44 h-32 rounded-xl object-cover border border-ink/10 cursor-zoom-in shadow-sm transition hover:opacity-90"
                                     />
 
                                     {/* ADDED: Download button below the image */}
                                     <button
                                         type="button"
                                         onClick={() => downloadImage(src)}
-                                        className="mt-2 flex items-center gap-2 text-sm text-indigo-400 hover:text-indigo-300 underline"
+                                        className="mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-accent hover:bg-indigo-500/10"
                                     >
                                         <Download size={15} />
                                         Download Image

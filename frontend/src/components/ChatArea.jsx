@@ -70,14 +70,14 @@ function ChatArea({ onOpenHistory, onOpenArtifacts }) {
     }, [selectedConversation?._id, dispatch, store])
 
     return (
-        <div className='flex-1 flex flex-col min-w-0 min-h-0'>
+        <main className='ambient relative flex-1 flex flex-col min-w-0 min-h-0 bg-canvas'>
             <Nav onOpenHistory={onOpenHistory} onOpenArtifacts={onOpenArtifacts} />
             {historyFailure && historyFailure === selectedConversation?._id && (
-                <p role="alert" className="px-4 py-2 text-sm text-amber-300">{serviceUnavailableMessage}</p>
+                <p role="alert" className="mx-auto mt-3 w-[min(100%-1.5rem,48rem)] rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">{serviceUnavailableMessage}</p>
             )}
             <MessageList />
             <ChatInput />
-        </div>
+        </main>
     )
 }
 

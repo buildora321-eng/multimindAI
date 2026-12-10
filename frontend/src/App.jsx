@@ -6,6 +6,7 @@ import { authErrorMessage } from './features/authError'
 import { useDispatch } from 'react-redux'
 import { setUserdata } from './redux/userSlice'
 import api from '../utils/axios'
+import { LogoMark } from './components/Logo'
 function App() {
 
   const dispatch = useDispatch()
@@ -31,7 +32,21 @@ function App() {
 
 
   if (!authChecked) {
-    return <div className="h-screen flex items-center justify-center bg-[#0d0f14] text-sm text-slate-400">Waking up MultimindAI. The first visit after a quiet period can take up to a minute.</div>
+    return (
+      <div role="status" className="ambient h-dvh flex flex-col items-center justify-center gap-5 bg-canvas px-6 text-center">
+        <span className="relative flex">
+          <span aria-hidden="true" className="absolute inset-0 rounded-2xl bg-indigo-500/40 blur-xl motion-safe:animate-pulse" />
+          <LogoMark size={56} className="relative rounded-2xl" />
+        </span>
+        <div>
+          <p className="text-base font-semibold tracking-tight text-ink">Waking up MultimindAI</p>
+          <p className="mt-1 max-w-xs text-sm text-ink-soft">The first visit after a quiet period can take up to a minute.</p>
+        </div>
+        <span aria-hidden="true" className="h-1 w-40 overflow-hidden rounded-full bg-ink/[0.08]">
+          <span className="brand-gradient block h-full w-1/3 rounded-full motion-safe:animate-[mm-load_1.4s_ease-in-out_infinite]" />
+        </span>
+      </div>
+    )
   }
 
   return (

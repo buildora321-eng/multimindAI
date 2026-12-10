@@ -16,6 +16,7 @@ import React, { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { easeInOut, motion } from "motion/react"
 import Editor from '@monaco-editor/react'
+import { useResolvedTheme } from '../features/theme'
 
 function Artifact({ mobileOpen, onClose }) {
     const [desktopCollapsed, setCollapsed] = useState(false)
@@ -24,6 +25,7 @@ function Artifact({ mobileOpen, onClose }) {
     const [activeFile, setActiveFile] = useState(0)
     const [activeArtifact, setActiveArtifact] = useState(0)
     const [copied, setCopied] = useState(false)
+    const editorTheme = useResolvedTheme() === "dark" ? "vs-dark" : "light"
 
     const artifacts = useSelector(
         state => state.message?.artifacts ?? []
@@ -164,17 +166,17 @@ ${jsFile?.content || ""}
                 duration: 0.25,
                 ease: easeInOut
             }}
-            className='flex max-lg:w-full! h-full border-l border-white/[0.06] flex-col overflow-hidden shrink-0'
+            className='flex max-lg:w-full! h-full border-l border-ink/[0.07] bg-surface flex-col overflow-hidden shrink-0'
         >
 
             {!collapsed ? (
-                <div className='flex flex-col h-full bg-[#0d0f14]'>
+                <div className='flex flex-col h-full bg-surface'>
 
                     {/* Header */}
-                    <div className='min-h-14 px-3 border-b border-white/[0.06] flex items-center gap-2 shrink-0'>
+                    <div className='min-h-14 px-3 border-b border-ink/[0.07] flex items-center gap-2 shrink-0'>
 
                         <button
-                            className='flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors bg-transparent border-none cursor-pointer shrink-0'
+                            className='flex items-center justify-center w-7 h-7 rounded-lg text-ink-faint hover:text-ink hover:bg-ink/[0.06] transition-colors bg-transparent border-none cursor-pointer shrink-0'
                             aria-label={mobileOpen ? 'Close artifacts' : 'Collapse artifacts'}
                             onClick={() => mobileOpen ? onClose() : setCollapsed(true)}
                         >
@@ -183,26 +185,23 @@ ${jsFile?.content || ""}
 
                         <div className='flex items-center gap-2 flex-1 min-w-0'>
 
-                            <div className='flex items-center justify-center w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 shrink-0'>
+                            <div className='brand-gradient flex items-center justify-center w-7 h-7 rounded-lg shrink-0 text-white shadow-sm'>
                                 {isPptx ? (
                                     <Presentation
-                                        className="text-indigo-400"
-                                        size={12}
+                                        size={13}
                                     />
                                 ) : isPdf ? (
                                     <FileText
-                                        className="text-indigo-400"
-                                        size={12}
+                                        size={13}
                                     />
                                 ) : (
                                     <Code2
-                                        className="text-indigo-400"
-                                        size={12}
+                                        size={13}
                                     />
                                 )}
                             </div>
 
-                            <div className='text-[13px] font-medium text-slate-200 truncate'>
+                            <div className='text-[13px] font-semibold text-ink truncate'>
                                 {currentArtifact.title || "Untitled Artifact"}
                             </div>
 
@@ -212,7 +211,7 @@ ${jsFile?.content || ""}
                             <button
                                 onClick={handleDownloadPptx}
                                 disabled={!currentArtifact.url}
-                                className='flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium text-indigo-400 hover:text-white hover:bg-indigo-500/20 rounded-lg transition-colors bg-transparent border-none cursor-pointer shrink-0 disabled:opacity-40'
+                                className='flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium text-accent hover:bg-indigo-500/10 rounded-lg transition-colors bg-transparent border-none cursor-pointer shrink-0 disabled:opacity-40'
                             >
                                 <Download size={14} />
                                 Download
@@ -225,7 +224,7 @@ ${jsFile?.content || ""}
                                     pdfFile.url,
                                     pdfFile.name
                                 )}
-                                className='flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium text-indigo-400 hover:text-white hover:bg-indigo-500/20 rounded-lg transition-colors bg-transparent border-none cursor-pointer shrink-0'
+                                className='flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium text-accent hover:bg-indigo-500/10 rounded-lg transition-colors bg-transparent border-none cursor-pointer shrink-0'
                             >
                                 <Download size={14} />
                                 Download
@@ -235,10 +234,10 @@ ${jsFile?.content || ""}
                         {!isPdf && !isPptx && (
                             <button
                                 onClick={handleCopy}
-                                className='flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] rounded-lg transition-colors bg-transparent border-none cursor-pointer'
+                                className='flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-ink-faint hover:text-ink hover:bg-ink/[0.06] rounded-lg transition-colors bg-transparent border-none cursor-pointer'
                             >
                                 {copied ? (
-                                    <Check size={15} />
+                                    <Check size={15} className="text-emerald-500" />
                                 ) : (
                                     <Copy size={15} />
                                 )}
@@ -246,12 +245,12 @@ ${jsFile?.content || ""}
                         )}
 
                         {!isPdf && !isPptx && canPreview && (
-                            <div className='flex items-center gap-1 bg-white/[0.04] border border-white/[0.06] p-1 rounded-lg'>
+                            <div className='flex items-center gap-0.5 bg-ink/[0.05] p-0.5 rounded-lg'>
 
                                 <button
                                     onClick={() => setTab("code")}
                                     className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors
-                                    ${tab === "code" ? "bg-indigo-500 text-white" : "text-slate-500 hover:text-slate-200"}`}
+                                    ${tab === "code" ? "bg-raised text-ink shadow-sm" : "text-ink-faint hover:text-ink"}`}
                                 >
                                     <Code2 size={11} />
                                     Code
@@ -260,7 +259,7 @@ ${jsFile?.content || ""}
                                 <button
                                     onClick={() => setTab("preview")}
                                     className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors
-                                    ${tab === "preview" ? "bg-indigo-500 text-white" : "text-slate-500 hover:text-slate-200"}`}
+                                    ${tab === "preview" ? "bg-raised text-ink shadow-sm" : "text-ink-faint hover:text-ink"}`}
                                 >
                                     <Eye size={11} />
                                     Preview
@@ -273,7 +272,7 @@ ${jsFile?.content || ""}
 
                     {/* Artifact selector */}
                     {artifacts.length > 1 && (
-                        <div className='flex gap-2 px-3 py-2 border-b border-white/[0.06] overflow-x-auto shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+                        <div className='flex gap-1.5 px-3 py-2 border-b border-ink/[0.07] overflow-x-auto shrink-0 no-scrollbar'>
 
                             {artifacts.map((artifact, index) => {
                                 const selected = activeArtifact === index
@@ -300,8 +299,8 @@ ${jsFile?.content || ""}
                                         }}
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] whitespace-nowrap cursor-pointer transition-colors ${
                                             selected
-                                                ? "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
-                                                : "bg-white/[0.03] border-white/[0.06] text-slate-500 hover:text-slate-200"
+                                                ? "bg-indigo-500/10 border-indigo-500/30 text-accent font-medium"
+                                                : "bg-transparent border-ink/[0.08] text-ink-soft hover:text-ink hover:border-ink/15"
                                         }`}
                                     >
                                         {ppt ? (
@@ -322,25 +321,24 @@ ${jsFile?.content || ""}
 
                     {/* PPTX Preview */}
                     {isPptx ? (
-                        <div className='flex-1 flex flex-col items-center justify-center gap-4 text-slate-300'>
+                        <div className='flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center text-ink'>
 
-                            <Presentation
-                                size={52}
-                                className='text-indigo-400'
-                            />
+                            <span className='brand-gradient mb-2 flex h-16 w-16 items-center justify-center rounded-2xl text-white shadow-[0_10px_30px_-10px_rgba(99,102,241,0.7)]'>
+                                <Presentation size={28} />
+                            </span>
 
                             <p className='text-sm font-medium'>
                                 {currentArtifact.name}
                             </p>
 
-                            <p className='text-xs text-slate-500'>
+                            <p className='text-xs text-ink-faint'>
                                 Your PowerPoint presentation is ready.
                             </p>
 
                             <button
                                 onClick={handleDownloadPptx}
                                 disabled={!currentArtifact.url}
-                                className='flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium cursor-pointer border-none transition-colors disabled:opacity-40'
+                                className='brand-gradient mt-2 flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold cursor-pointer border-none shadow-[0_8px_20px_-8px_rgba(99,102,241,0.7)] transition hover:brightness-110 disabled:opacity-40'
                             >
                                 <Download size={16} />
                                 Download Presentation
@@ -359,7 +357,7 @@ ${jsFile?.content || ""}
                                 />
                             </div>
                         ) : (
-                            <div className='flex-1 flex items-center justify-center text-sm text-red-400'>
+                            <div className='flex-1 flex items-center justify-center text-sm text-red-500'>
                                 PDF URL not found.
                             </div>
                         )
@@ -369,19 +367,19 @@ ${jsFile?.content || ""}
                         /* Code / Website Preview */
                         <>
                             {tab === "code" && (
-                                <div className='flex h-auto border-b border-white/[0.06] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0'>
+                                <div className='flex h-auto border-b border-ink/[0.07] overflow-x-auto no-scrollbar shrink-0'>
 
                                     {files.map((f, index) => (
                                         <button
                                             key={f.name || index}
                                             onClick={() => setActiveFile(index)}
-                                            className={`px-4 py-2.5 text-[11px] font-medium whitespace-nowrap transition-colors border-r border-white/[0.05] relative cursor-pointer bg-transparent
-                                            ${activeFile === index ? "text-indigo-400" : "text-slate-500 hover:text-slate-300"}`}
+                                            className={`px-4 py-2.5 font-mono text-[11.5px] whitespace-nowrap transition-colors relative cursor-pointer bg-transparent
+                                            ${activeFile === index ? "text-ink" : "text-ink-faint hover:text-ink-soft"}`}
                                         >
                                             {f.name}
 
                                             {activeFile === index && (
-                                                <div className='absolute bottom-0 left-0 right-0 h-[2px] bg-indigo-500 rounded-t-full' />
+                                                <div className='brand-gradient absolute bottom-0 left-2 right-2 h-[2px] rounded-t-full' />
                                             )}
                                         </button>
                                     ))}
@@ -413,7 +411,7 @@ ${jsFile?.content || ""}
                                         className='w-full h-full'
                                     >
                                         <Editor
-                                            theme='vs-dark'
+                                            theme={editorTheme}
                                             language={detectLanguage(file?.name)}
                                             value={file?.content || ""}
                                             options={{
@@ -439,10 +437,10 @@ ${jsFile?.content || ""}
             ) : (
 
                 /* Collapsed sidebar */
-                <div className='flex max-lg:w-full! h-full border-l border-white/[0.06] bg-[#0d0f14] flex-col items-center py-4 gap-3 shrink-0'>
+                <div className='flex max-lg:w-full! h-full bg-surface flex-col items-center py-4 gap-3 shrink-0'>
 
                     <button
-                        className='flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors bg-transparent border-none cursor-pointer shrink-0'
+                        className='flex items-center justify-center w-7 h-7 rounded-lg text-ink-faint hover:text-ink hover:bg-ink/[0.06] transition-colors bg-transparent border-none cursor-pointer shrink-0'
                         onClick={() => setCollapsed(false)}
                     >
                         <PanelRightOpen size={16} />
@@ -450,7 +448,7 @@ ${jsFile?.content || ""}
 
                     <div className='flex items-center gap-2 flex-1 min-w-0'>
                         <div
-                            className='text-[10px] font-medium text-slate-600 tracking-widest uppercase whitespace-nowrap'
+                            className='text-[10px] font-semibold text-ink-faint tracking-widest uppercase whitespace-nowrap'
                             style={{
                                 writingMode: "vertical-lr",
                                 transform: "rotate(180deg)"

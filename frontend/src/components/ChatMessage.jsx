@@ -5,7 +5,7 @@ import api from '../../utils/axios'
 import { removeMessage, updateMessage } from '../redux/messageSlice'
 import MessageBubble from './MessageBubble'
 
-const actionClass = "rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
+const actionClass = "rounded-lg p-1.5 text-ink-faint transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40"
 
 function ChatMessage({ conversationId, message, responding }) {
     const dispatch = useDispatch()
@@ -64,15 +64,15 @@ function ChatMessage({ conversationId, message, responding }) {
     }
 
     return (
-        <div>
+        <div className="group animate-rise">
             {draft === null ? (
                 <>
                     <MessageBubble role={message.role} content={message.content} images={message.images} />
-                    <div className={`flex gap-1 ${isUser ? "justify-end" : ""}`}>
+                    <div className={`mt-1 flex gap-0.5 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 ${isUser ? "justify-end" : "pl-10"}`}>
                         {message.content && (
                             <button type="button" className={actionClass} onClick={copy}
                                 aria-label={copied ? "Message copied" : "Copy message"} title={copied ? "Copied" : "Copy message"}>
-                                {copied ? <Check size={15} /> : <Copy size={15} />}
+                                {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
                             </button>
                         )}
                         {message._id && !message.pending && (
@@ -80,29 +80,29 @@ function ChatMessage({ conversationId, message, responding }) {
                                 <button type="button" className={actionClass} disabled={!canChange}
                                     aria-label="Edit message" title="Edit message"
                                     onClick={() => { setError(""); setDraft(message.content ?? "") }}>
-                                    <Pencil size={15} />
+                                    <Pencil size={14} />
                                 </button>
                                 <button type="button" className={actionClass} disabled={!canChange}
                                     aria-label="Delete message" title="Delete message" onClick={remove}>
-                                    <Trash2 size={15} />
+                                    <Trash2 size={14} />
                                 </button>
                             </>
                         )}
                     </div>
                 </>
             ) : (
-                <form onSubmit={change} className="space-y-2">
+                <form onSubmit={change} className="ml-auto max-w-[85%] space-y-2">
                     <textarea autoFocus aria-label="Edit message" value={draft} onChange={event => setDraft(event.target.value)}
-                        rows={4} className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-base text-slate-100" />
+                        rows={4} className="w-full rounded-2xl border border-ink/10 bg-raised p-3.5 text-[15px] text-ink outline-none shadow-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15" />
                     <div className="flex justify-end gap-2">
                         <button type="button" disabled={busy} onClick={() => { setDraft(null); setError("") }}
-                            className="rounded-lg px-3 py-2 text-sm text-slate-300">Cancel</button>
+                            className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-soft hover:bg-ink/5">Cancel</button>
                         <button type="submit" disabled={!canChange || !draft.trim()}
-                            className="rounded-lg bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-40">Save</button>
+                            className="brand-gradient rounded-lg px-3.5 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-40">Save</button>
                     </div>
                 </form>
             )}
-            {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+            {error && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-300">{error}</p>}
         </div>
     )
 }
