@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { ACTIVITY_WINDOW_MS, createKeepWarm, keepWarmTargets } from "../gateway/utils/keepWarm.js";
-import { readBuildoraSsoSecret, signBuildoraToken } from "../services/auth/utils/buildoraSso.js";
+import { createBuildoraCode, readBuildoraSsoSecret, redeemBuildoraCode, signBuildoraToken } from "../services/auth/utils/buildoraSso.js";
 
 const quietLog = { warn() {} };
 
@@ -86,4 +86,19 @@ test("Buildora SSO stays off until a long enough secret is configured", () => {
     assert.equal(readBuildoraSsoSecret({}), null);
     assert.equal(readBuildoraSsoSecret({ BUILDORA_SSO_SECRET: "short" }), null);
     assert.equal(readBuildoraSsoSecret({ BUILDORA_SSO_SECRET: ` ${"x".repeat(32)} ` }), "x".repeat(32));
+});
+
+test("a Buildora code is redeemed once, for the signed-in user, and expires in a minute", async () => {
+    const store = new Map();
+    const redis = {
+        async set(key, value, mode, seconds) { assert.equal(mode, "EX"); assert.equal(seconds, 60); store.set(key, value); },
+        async getdel(key) { const value = store.get(key) ?? null; store.delete(key); return value; }
+    };
+    const user = { _id: "abc123", email: "person@example.com", name: "Person", authProviders: ["google"] };
+    const code = await createBuildoraCode(user, redis);
+    assert.match(code, /^[A-Za-z0-9_-]{43}$/);
+    assert.deepEqual(await redeemBuildoraCode(code, redis), { sub: "abc123", email: "person@example.com", name: "Person", email_verified: true });
+    assert.equal(await redeemBuildoraCode(code, redis), null, "a code works only once");
+    assert.equal(await redeemBuildoraCode("not-a-code", redis), null);
+    assert.equal(await redeemBuildoraCode({ $ne: null }, redis), null);
 });

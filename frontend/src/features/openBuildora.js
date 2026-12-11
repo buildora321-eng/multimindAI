@@ -29,7 +29,8 @@ export async function openBuildora(isSignedIn) {
 
     try {
         const { data } = await api.post("/api/auth/sso/buildora")
-        tab.location.replace(`${BUILDORA_URL}/sso#token=${encodeURIComponent(data.token)}`)
+        const credential = data.code ? `code=${encodeURIComponent(data.code)}` : `token=${encodeURIComponent(data.token)}`
+        tab.location.replace(`${BUILDORA_URL}/sso#${credential}`)
     } catch (err) {
         // Fall back to Buildora's own sign-in page, and tell the person why
         // they were not signed in automatically.
